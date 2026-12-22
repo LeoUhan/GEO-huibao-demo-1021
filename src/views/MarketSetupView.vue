@@ -515,7 +515,6 @@ function cancel() {
         :steps="marketSetupSteps"
         :personas="draft.buyerPersonas"
         :market="currentMarket"
-        market-setup
         :type-options="personaTypeOptions"
         :stage-options="purchaseStageOptions"
         :persist-personas="persistPersonasImmediately"
@@ -530,7 +529,6 @@ function cancel() {
         :steps="marketSetupSteps"
         :market="currentMarket"
         :language="currentLanguage"
-        market-setup
         :selected-ids="draft.selectedMonitoringQuestionIds"
         :custom-questions="draft.customMonitoringQuestions"
         :candidate-questions="serverQuestionCandidates"
@@ -553,7 +551,6 @@ function cancel() {
         :steps="marketSetupSteps"
         :frequency="draft.frequency"
         :platforms="draft.platforms"
-        market-setup
         :market="currentMarket"
       />
     </div>
