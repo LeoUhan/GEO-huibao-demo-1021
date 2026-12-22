@@ -462,22 +462,20 @@ function cancel() {
   <main v-if="draft" class="onboarding-page market-setup-page">
     <div class="onboarding-page__inner">
       <template v-if="marketContext.setupStep === 0">
-        <header class="page-header">
+        <div class="market-setup-page__topbar"><button type="button" @click="cancel">← 返回工作台</button><span>市场管理　/　新增子市场</span><span v-if="serverMarkets.activeMarket.value">当前：{{ serverMarkets.activeMarket.value.country }} · {{ serverMarkets.activeMarket.value.language }}</span></div>
+        <header class="page-header market-setup-page__hero">
           <div>
             <h1 class="page-header__title">
               新增子市场
             </h1>
+            <p>为同一品牌配置新的目标市场与监测语言。</p>
           </div>
-          <span v-if="serverMarkets.activeMarket.value" class="market-setup-page__reused">当前：{{ serverMarkets.activeMarket.value.country }} · {{ serverMarkets.activeMarket.value.language }}</span>
         </header>
         <OnboardingSteps :current-step="marketContext.setupStep" :steps="marketSetupSteps" />
         <section class="knowledge-panel market-setup-page__panel" aria-labelledby="market-setup-title">
           <header class="knowledge-panel__header">
             <div>
               <h2 id="market-setup-title" class="knowledge-panel__title">选择目标市场</h2>
-              <p class="market-setup-page__description">
-                为同一品牌配置新的目标市场与监测语言。
-              </p>
             </div>
           </header>
           <div class="market-setup-page__body">
@@ -488,9 +486,9 @@ function cancel() {
               <DropdownSelect id="new-market-language" :model-value="draft.language" :options="languageOptions" ariaLabel="监测语言" @update:model-value="updateLanguage" />
               <p class="market-setup-page__description">该市场将使用同一网站域名与品牌知识。</p>
             </div>
-            <div class="market-setup-page__reuse-note">
-              <div class="market-setup-page__reuse-flow"><span>现有品牌知识</span><span aria-hidden="true">→</span><span>{{ draft.market || '新市场' }}</span></div>
-              <div><strong>品牌知识自动复用</strong><p>无需再次填写品牌信息</p></div>
+            <div class="market-setup-page__reuse">
+              <div class="market-setup-page__reuse-flow"><span>现有品牌知识</span><span aria-hidden="true">→</span><span>{{ draft.market || '新' }}市场</span></div>
+              <div class="market-setup-page__reuse-note"><strong>✓　品牌知识自动复用</strong><p>无需再次填写品牌信息</p></div>
             </div>
             <div v-if="serverMarkets.loading.value && !serverMarkets.items.value.length" class="market-setup-page__loading" role="status" aria-label="加载市场">
               <Spinner variant="ring" aria-hidden="true" />
@@ -560,12 +558,10 @@ function cancel() {
     </div>
 
     <footer class="market-setup-page__footer">
-      <span>{{ marketContext.setupStep + 1 }} / 4 · {{ marketSetupSteps[marketContext.setupStep] }}</span>
+      <button v-if="marketContext.setupStep === 0" class="market-setup-page__cancel" type="button" @click="cancel">取消</button>
+      <span v-else>{{ marketContext.setupStep + 1 }} / 4 · {{ marketSetupSteps[marketContext.setupStep] }}</span>
       <div>
-        <button v-if="marketContext.setupStep === 0" class="market-setup-page__cancel" type="button" @click="cancel">
-          取消新增
-        </button>
-        <button v-else-if="marketContext.setupStep > 1" class="market-setup-page__cancel" type="button" @click="goPrevious">
+        <button v-if="marketContext.setupStep > 1" class="market-setup-page__cancel" type="button" @click="goPrevious">
           上一步
         </button>
         <p v-if="workflowError" class="market-setup-page__error" role="alert">
@@ -591,39 +587,51 @@ function cancel() {
 </template>
 
 <style scoped>
-.market-setup-page { min-height: 100vh; padding-bottom: 92px; background: var(--background-page); }
-.market-setup-page__reused { padding: 2px 8px; border: 1px solid var(--status-success-border); border-radius: var(--radius-tag); color: var(--status-success-foreground); background: var(--status-success-background); font-size: var(--font-size-caption); line-height: var(--line-height-caption); font-weight: 600; white-space: nowrap; }
-.market-setup-page__panel { overflow: hidden; }
-.market-setup-page__description { margin: 6px 0 0; color: var(--text-muted); font-size: var(--font-size-body); line-height: var(--line-height-body); }
-.market-setup-page__loading { display: flex; justify-content: center; padding: 12px; --spinner-color: var(--action-accent); }
-.market-setup-page__field-label { color: var(--text-secondary); font-size: var(--font-size-body); line-height: var(--line-height-body); font-weight: 600; }
-.market-setup-page__error { margin: -12px 0 0; color: var(--status-error-foreground); font-size: var(--font-size-caption); line-height: var(--line-height-caption); }
-.market-setup-page__body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 28px; padding: 30px; }
-.market-setup-page__form { display: grid; gap: 12px; }
-.market-setup-page__form .market-setup-page__description { margin-top: 4px; }
-.market-setup-page__reuse-flow { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--text-primary); font-weight: 600; }
-.market-setup-page__reuse-flow span:first-child,.market-setup-page__reuse-flow span:last-child { padding: 10px; border: 1px solid var(--border-default); border-radius: 8px; background: var(--background-primary); }
-.market-setup-page__reuse-note { display: block; }
-.market-setup-page__modal-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(23 38 68 / 48%); }
-.market-setup-page__modal { position: relative; width: min(100%, 620px); box-sizing: border-box; padding: 30px; border-radius: 16px; background: var(--background-primary); box-shadow: 0 24px 70px rgb(14 30 55 / 22%); }
-.market-setup-page__modal h2 { margin: 0 0 24px; color: var(--text-primary); font-size: 24px; }
-.market-setup-page__modal-close { position: absolute; top: 18px; right: 22px; border: 0; background: transparent; color: var(--text-muted); font: inherit; font-size: 28px; cursor: pointer; }
-.market-setup-page__modal-summary { display: flex; gap: 30px; padding: 16px; border-radius: 9px; background: var(--background-secondary); }
-.market-setup-page__modal-warning { margin: 20px 0; padding: 18px; border: 1px solid #f3d28e; border-radius: 9px; background: #fff8e8; color: #74430c; }
-.market-setup-page__modal-warning p { margin: 6px 0 0; }
-.market-setup-page__modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 30px; }
-.market-setup-page__modal-actions button { padding: 10px 16px; border: 1px solid var(--border-default); border-radius: 8px; background: var(--background-primary); color: var(--text-primary); font: inherit; cursor: pointer; }
-.market-setup-page__modal-actions button:last-child { border-color: var(--action-accent); background: var(--action-accent); color: white; }
-.market-setup-page__reuse-note { padding: 22px; border: 1px solid var(--status-success-border); border-radius: 12px; color: var(--status-success-foreground); background: var(--status-success-background); }
-.market-setup-page__reuse-note > span { display: grid; width: 24px; height: 24px; flex: 0 0 24px; place-items: center; border-radius: 50%; background: color-mix(in srgb, var(--status-success-foreground) 12%, white); font-weight: 750; }
-.market-setup-page__reuse-note strong { font-size: 14px; }
-.market-setup-page__reuse-note p { margin: 2px 0 0; color: var(--text-secondary); font-size: var(--font-size-body); line-height: var(--line-height-body); }
-.market-setup-page__footer { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: flex; min-height: 72px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px max(24px, calc((100vw - 1480px) / 2)); border-top: 1px solid var(--border-divider); background: var(--background-primary); }
-.market-setup-page__footer > span { color: var(--text-muted); font-size: var(--font-size-caption); line-height: var(--line-height-caption); }
+.market-setup-page { padding: 0 0 112px; background: #f6f8fd; }
+.market-setup-page :deep(.onboarding-page__inner) { max-width: 1480px; margin: 0 auto; }
+.market-setup-page__topbar { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 70px; padding: 0 max(32px, calc((100vw - 1480px) / 2)); border-bottom: 1px solid #e4eaf4; background: #fff; color: #526581; font-size: 15px; }
+.market-setup-page__topbar button { border: 0; background: none; color: #172b4d; font: inherit; font-weight: 650; cursor: pointer; }
+.market-setup-page__topbar > span:last-child { padding: 8px 14px; border: 1px solid #ccebdc; border-radius: 999px; background: #f4fcf7; color: #087b48; }
+.market-setup-page__hero { min-height: 145px; align-items: center; margin: 0 auto; padding: 26px 32px 0; }
+.market-setup-page__hero .page-header__title { margin: 0; color: #142849; font-size: clamp(30px, 3vw, 44px); line-height: 1.2; font-weight: 750; }
+.market-setup-page__hero p { margin: 12px 0 0; color: #526581; font-size: 18px; }
+.market-setup-page :deep(.onboarding-steps) { margin: 8px 32px 28px; padding: 8px 0; border: 0; background: transparent; }
+.market-setup-page__panel { margin: 0 32px; overflow: hidden; border: 1px solid #d9e3f2; border-radius: 20px; box-shadow: 0 16px 38px rgb(34 57 98 / 5%); }
+.market-setup-page__panel .knowledge-panel__header { padding: 24px 32px 0; border-bottom: 0; }
+.market-setup-page__panel .knowledge-panel__title { color: #142849; font-size: 24px; font-weight: 700; }
+.market-setup-page__body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(330px, .8fr); gap: 48px; padding: 28px 32px 42px; }
+.market-setup-page__form { display: grid; align-content: start; gap: 12px; }
+.market-setup-page__field-label { margin-top: 4px; color: #344764; font-size: 16px; font-weight: 650; }
+.market-setup-page__form :deep(.ce-dropdown-select__trigger) { width: 100%; min-height: 60px; padding: 0 20px; border: 1px solid #cbd8eb; border-radius: 12px; background: #fff; color: #183252; font-size: 18px; text-align: left; }
+.market-setup-page__form :deep(.ce-dropdown-select__trigger:hover) { border-color: #7ca3ec; background: #fff; }
+.market-setup-page__form :deep(.ce-dropdown-select__trigger .ce-dropdown-select__label) { justify-content: flex-start; font-size: 18px; font-weight: 550; }
+.market-setup-page__form .market-setup-page__description { margin: 12px 0 0; color: #6b7d97; font-size: 15px; }
+.market-setup-page__reuse { display: grid; align-content: center; gap: 28px; min-width: 0; border-left: 1px solid #e4eaf4; padding-left: 48px; }
+.market-setup-page__reuse-flow { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #2b64e7; font-size: 21px; font-weight: 650; }
+.market-setup-page__reuse-flow span:first-child, .market-setup-page__reuse-flow span:last-child { flex: 1; padding: 18px 10px; border: 1px solid #c8d7f4; border-radius: 12px; background: #fff; color: #173257; text-align: center; white-space: nowrap; }
+.market-setup-page__reuse-flow span:last-child { background: #eef4ff; }
+.market-setup-page__reuse-note { padding: 20px 24px; border: 1px solid #cbe9d9; border-radius: 12px; background: #f1faf5; color: #07814e; }
+.market-setup-page__reuse-note strong { font-size: 18px; }
+.market-setup-page__reuse-note p { margin: 6px 0 0; color: #607587; font-size: 16px; }
+.market-setup-page__description { color: #607587; }
+.market-setup-page__error { color: #b42318; font-size: 13px; }
+.market-setup-page__loading { display: flex; justify-content: center; }
+.market-setup-page__footer { position: fixed; z-index: 20; right: 0; bottom: 0; left: 0; display: flex; min-height: 78px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px max(32px, calc((100vw - 1480px) / 2 + 32px)); border-top: 1px solid #e1e8f2; background: #fff; }
 .market-setup-page__footer > div { display: flex; align-items: center; gap: 10px; }
-.market-setup-page__cancel,.market-setup-page__next { min-height: 36px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: var(--radius-control); background: var(--background-primary); color: var(--text-secondary); font: inherit; font-size: var(--font-size-body); font-weight: 600; cursor: pointer; }
-.market-setup-page__next { display: inline-flex; align-items: center; justify-content: center; gap: 8px; --spinner-size: 16px; --spinner-color: currentColor; border-color: var(--action-accent); background: var(--action-accent); color: var(--text-on-accent, #fff); }
+.market-setup-page__cancel, .market-setup-page__next { min-height: 48px; padding: 0 24px; border: 1px solid #cbd8eb; border-radius: 10px; background: #fff; color: #344764; font: inherit; font-size: 16px; font-weight: 650; cursor: pointer; }
+.market-setup-page__next { border-color: #2e59e8; background: #2e59e8; color: #fff; }
 .market-setup-page__next:disabled { opacity: .55; cursor: not-allowed; }
-.market-setup-page__cancel:focus-visible,.market-setup-page__next:focus-visible { outline: 2px solid var(--action-accent); outline-offset: 2px; }
-@media (max-width: 640px) { .market-setup-page__body { grid-template-columns: 1fr; padding: 16px; } .market-setup-page__footer { align-items: stretch; flex-direction: column; padding: 10px 16px; } .market-setup-page__footer > div { justify-content: flex-end; } .market-setup-page__cancel,.market-setup-page__next { min-height: 34px; padding-inline: 10px; } }
+.market-setup-page__modal-backdrop { position: fixed; z-index: 50; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(23 38 68 / 48%); }
+.market-setup-page__modal { position: relative; width: min(100%, 650px); box-sizing: border-box; padding: 32px; border-radius: 17px; background: #fff; box-shadow: 0 24px 70px rgb(14 30 55 / 22%); }
+.market-setup-page__modal h2 { margin: 0 0 24px; color: #142849; font-size: 27px; }
+.market-setup-page__modal-close { position: absolute; top: 20px; right: 26px; border: 0; background: transparent; color: #718099; font: inherit; font-size: 28px; cursor: pointer; }
+.market-setup-page__modal-summary { display: flex; gap: 34px; padding: 18px 20px; border-radius: 10px; background: #f0f3fb; font-size: 16px; }
+.market-setup-page__modal-warning { margin: 20px 0; padding: 20px; border: 1px solid #f7cc70; border-radius: 10px; background: #fff8e9; color: #78460d; font-size: 16px; }
+.market-setup-page__modal-warning strong { font-size: 18px; }
+.market-setup-page__modal-warning p { margin: 8px 0 0; }
+.market-setup-page__modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 34px; }
+.market-setup-page__modal-actions button { min-height: 46px; padding: 0 18px; border: 1px solid #cbd8eb; border-radius: 9px; background: #fff; color: #344764; font: inherit; font-weight: 650; cursor: pointer; }
+.market-setup-page__modal-actions button:last-child { border-color: #2e59e8; background: #2e59e8; color: #fff; }
+@media (max-width: 800px) { .market-setup-page__topbar { padding-inline: 16px; } .market-setup-page__topbar > span:nth-child(2) { display: none; } .market-setup-page__hero { min-height: 120px; padding: 24px 16px 0; } .market-setup-page :deep(.onboarding-steps) { margin: 8px 16px 20px; } .market-setup-page__panel { margin: 0 16px; } .market-setup-page__body { grid-template-columns: 1fr; gap: 30px; padding: 24px; } .market-setup-page__reuse { border-left: 0; border-top: 1px solid #e4eaf4; padding: 24px 0 0; } .market-setup-page__footer { padding: 12px 16px; } }
+@media (max-width: 500px) { .market-setup-page__reuse-flow { font-size: 15px; } .market-setup-page__reuse-flow span:first-child, .market-setup-page__reuse-flow span:last-child { padding: 14px 8px; } .market-setup-page__footer { align-items: stretch; } .market-setup-page__next { padding-inline: 12px; } }
 </style>
