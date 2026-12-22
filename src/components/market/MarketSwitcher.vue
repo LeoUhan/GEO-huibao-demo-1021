@@ -61,6 +61,11 @@ function retryLoad() {
   void marketContext.load()
 }
 
+function addMarket() {
+  open.value = false
+  void router.push({ name: 'market-setup', query: { returnTo: router.currentRoute.value.fullPath } })
+}
+
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeydown)
@@ -124,6 +129,7 @@ onBeforeUnmount(() => {
       <p class="market-switcher__footnote">
         市场及启用状态由 GEO 服务提供
       </p>
+      <button class="market-switcher__add" type="button" @click="addMarket">＋ 新增子市场</button>
     </div>
   </div>
 </template>
@@ -155,5 +161,6 @@ onBeforeUnmount(() => {
 .market-switcher__error button { justify-self: start; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .market-switcher__empty { margin: 8px; color: var(--text-muted); font-size: var(--font-size-caption); }
 .market-switcher__footnote { margin: 10px 4px 0; padding: 10px 0 0; border-top: 1px solid color-mix(in srgb, var(--action-accent) 12%, var(--border-divider)); color: var(--text-muted); font-size: 11px; line-height: 16px; }
+.market-switcher__add { width: 100%; margin-top: 10px; padding: 10px; border: 1px solid var(--action-accent); border-radius: 9px; background: var(--action-subtle-background); color: var(--action-accent); font: inherit; font-weight: 650; cursor: pointer; }
 @media (max-width: 680px) { .market-switcher { width: min(100%, 320px); } .market-switcher__trigger { gap: 7px; padding-inline: 10px; } .market-switcher__trigger strong { font-size: 13px; } .market-switcher__popover { width: min(360px, calc(100vw - 24px)); } }
 </style>

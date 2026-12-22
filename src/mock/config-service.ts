@@ -23,6 +23,7 @@ import type {
   QuestionUpdateInput,
   RecommendationRecord,
   SelectedPlatformRecord,
+  SubMarketInput,
   WizardSnapshot,
 } from '../api/geo-config'
 import type { MockCompetitor, MockRecommendation } from './state'
@@ -66,6 +67,27 @@ export function getAvailableCompetitorRecommendations(): MockRecommendation[] {
 export async function getMarkets(): Promise<GeoMarket[]> {
   await delay()
   return clone(readMockState().config.markets)
+}
+export async function createSubMarket(input: SubMarketInput): Promise<MarketSwitchResult> {
+  const country = input.country.trim()
+  const language = input.language.trim()
+  if (!country || !language)
+    throw new Error('请选择国家 / 地区和监测语言。')
+  const state = readMockState()
+  if (state.config.markets.some(market => market.marketCountry === country && market.marketLanguage === language))
+    throw new Error('该市场与语言已存在。')
+  if (state.config.markets.length >= activePlan.quota.marketCountLimit)
+    throw new Error('市场额度已用完。')
+  const marketId = Math.max(0, ...state.config.markets.map(market => market.id)) + 1
+  updateMockState((draft) => {
+    draft.config.markets.push({ id: marketId, marketType: 2, status: 1, marketCountry: country, marketLanguage: language, subSiteName: draft.config.brand.brandName })
+    draft.config.personasByMarket ??= {}
+    draft.config.questionsByMarket ??= {}
+    draft.config.personasByMarket[marketId] = []
+    draft.config.questionsByMarket[marketId] = []
+  })
+  await switchMarket(marketId)
+  return { marketId, siteId: state.identity.siteId }
 }
 export async function switchMarket(marketId: number): Promise<MarketSwitchResult> {
   const state = updateMockState((draft) => {
