@@ -29,6 +29,7 @@ import type {
 import type { MockCompetitor, MockRecommendation } from './state'
 import { defaultMonitoringPlatformsForPlan, normalizeMonitoringPlatform } from '../components/onboarding/monitoring-plan/monitoring-plan'
 import { isMarketPaused, marketPersonas, marketQuestions, readMockState, updateMockState } from './repository'
+import { createSeedState } from './seed'
 
 const delay = () => new Promise<void>(resolve => window.setTimeout(resolve, 35))
 const clone = <T>(value: T): T => structuredClone(value)
@@ -79,12 +80,13 @@ export async function createSubMarket(input: SubMarketInput): Promise<MarketSwit
   if (state.config.markets.length >= activePlan.quota.marketCountLimit)
     throw new Error('市场额度已用完。')
   const marketId = Math.max(0, ...state.config.markets.map(market => market.id)) + 1
+  const defaults = createSeedState().config
   updateMockState((draft) => {
     draft.config.markets.push({ id: marketId, marketType: 2, status: 1, marketCountry: country, marketLanguage: language, subSiteName: draft.config.brand.brandName })
     draft.config.personasByMarket ??= {}
     draft.config.questionsByMarket ??= {}
-    draft.config.personasByMarket[marketId] = []
-    draft.config.questionsByMarket[marketId] = []
+    draft.config.personasByMarket[marketId] = structuredClone(defaults.personas)
+    draft.config.questionsByMarket[marketId] = structuredClone(defaults.questions)
   })
   await switchMarket(marketId)
   return { marketId, siteId: state.identity.siteId }
