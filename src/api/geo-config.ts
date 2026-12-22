@@ -248,6 +248,11 @@ export interface MarketSwitchResult {
   siteId: string
 }
 
+export interface SubMarketInput {
+  country: string
+  language: string
+}
+
 export interface WizardSnapshot {
   id: number
   status?: number
@@ -267,6 +272,7 @@ export {
   completeQuestionStep,
   completeWizardStep,
   confirmRecommendation,
+  createSubMarket,
   createWizard,
   deleteBrandProduct,
   deleteCompetitor,
