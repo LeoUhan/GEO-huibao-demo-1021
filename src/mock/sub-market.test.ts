@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createSubMarket } from './config-service'
-import { readMockState, resetMockState } from './repository'
+import { readMockState, resetMockState, updateMockState } from './repository'
 
 describe('submarket activation', () => {
   beforeEach(() => resetMockState())
@@ -20,5 +20,18 @@ describe('submarket activation', () => {
     expect(after.config.questions).not.toBe(before.config.questions)
     await expect(createSubMarket({ country: '日本', language: '日语' })).rejects.toThrow('已存在')
     expect(readMockState().config.markets).toHaveLength(before.config.markets.length + 1)
+  })
+
+  it('restores defaults for a submarket created before defaults were available', async () => {
+    await createSubMarket({ country: '日本', language: '日语' })
+    updateMockState((draft) => {
+      draft.config.personas = []
+      draft.config.questions = []
+    })
+
+    const restored = readMockState()
+    expect(restored.config.personas.length).toBeGreaterThan(0)
+    expect(restored.config.questions.length).toBeGreaterThan(0)
+    expect(restored.config.markets).toHaveLength(4)
   })
 })

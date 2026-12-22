@@ -40,7 +40,8 @@ export function readMockState(storage = getBrowserStorage()): MockState {
         const migratedCompetitors = replaceLegacyCompetitors(state)
         const migratedPlatforms = replaceLegacyPlatformFixture(state)
         const migratedMarkets = restoreDemoMarkets(state)
-        if (migratedReportPrototypes || migratedCompetitors || migratedPlatforms || migratedMarkets)
+        const migratedSubMarketDefaults = restoreSubMarketDefaults(state)
+        if (migratedReportPrototypes || migratedCompetitors || migratedPlatforms || migratedMarkets || migratedSubMarketDefaults)
           save(storage, state)
         return cloneState(state)
       }
@@ -71,6 +72,39 @@ function restoreDemoMarkets(state: MockState): boolean {
   state.config.markets.push(...structuredClone(demoAdditionalMarkets))
   state.monitoring.pausedByMarket ??= { 3: true }
   return true
+}
+
+function restoreSubMarketDefaults(state: MockState): boolean {
+  const seededMarketIds = new Set(createSeedState().config.markets.map(market => market.id))
+  const newMarketIds = state.config.markets.filter(market => !seededMarketIds.has(market.id)).map(market => market.id)
+  if (!newMarketIds.length)
+    return false
+  const defaults = createSeedState().config
+  let changed = false
+  for (const marketId of newMarketIds) {
+    if (marketId === state.config.activeMarketId) {
+      if (!state.config.personas.length) {
+        state.config.personas = structuredClone(defaults.personas)
+        changed = true
+      }
+      if (!state.config.questions.length) {
+        state.config.questions = structuredClone(defaults.questions)
+        changed = true
+      }
+      continue
+    }
+    const personas = state.config.personasByMarket?.[marketId]
+    const questions = state.config.questionsByMarket?.[marketId]
+    if (personas?.length === 0) {
+      state.config.personasByMarket![marketId] = structuredClone(defaults.personas)
+      changed = true
+    }
+    if (questions?.length === 0) {
+      state.config.questionsByMarket![marketId] = structuredClone(defaults.questions)
+      changed = true
+    }
+  }
+  return changed
 }
 
 function replaceLegacyPlatformFixture(state: MockState): boolean {
