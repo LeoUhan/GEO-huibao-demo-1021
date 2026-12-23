@@ -102,7 +102,7 @@ function updateLanguage(value: string) {
 function requestNext() {
   if (marketContext.setupStep === 0) {
     if (!draft.value?.market || !draft.value?.language) {
-      errors.value = { market: '请选择国家 / 地区和监测语言。' }
+      errors.value = { market: '请选择市场和语言。' }
       return
     }
     showMarketConfirmation.value = true
@@ -419,7 +419,7 @@ async function goNext() {
   try {
     if (marketContext.setupStep === 0) {
       if (!draft.value.market || !draft.value.language)
-        throw new Error('请选择国家 / 地区和监测语言。')
+        throw new Error('请选择市场和语言。')
       await createSubMarket({ country: draft.value.market, language: draft.value.language })
       await createWizard()
       await loadBoundMarketConfiguration()
@@ -482,10 +482,10 @@ function cancel() {
           </header>
           <div class="market-setup-page__body">
             <div class="market-setup-page__form">
-              <label class="market-setup-page__field-label" for="new-market-country">国家 / 地区</label>
-              <DropdownSelect id="new-market-country" :model-value="draft.market" :options="countryOptions" ariaLabel="国家 / 地区" @update:model-value="updateCountry" />
-              <label class="market-setup-page__field-label" for="new-market-language">监测语言</label>
-              <DropdownSelect id="new-market-language" :model-value="draft.language" :options="languageOptions" ariaLabel="监测语言" @update:model-value="updateLanguage" />
+              <label class="market-setup-page__field-label" for="new-market-country">市场</label>
+              <DropdownSelect id="new-market-country" :model-value="draft.market" :options="countryOptions" ariaLabel="市场" @update:model-value="updateCountry" />
+              <label class="market-setup-page__field-label" for="new-market-language">语言</label>
+              <DropdownSelect id="new-market-language" :model-value="draft.language" :options="languageOptions" ariaLabel="语言" @update:model-value="updateLanguage" />
             </div>
             <div class="market-setup-page__reuse-note">
               <span class="market-setup-page__reuse-check" aria-hidden="true">✓</span>

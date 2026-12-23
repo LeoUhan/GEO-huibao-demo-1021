@@ -73,7 +73,7 @@ export async function createSubMarket(input: SubMarketInput): Promise<MarketSwit
   const country = input.country.trim()
   const language = input.language.trim()
   if (!country || !language)
-    throw new Error('请选择国家 / 地区和监测语言。')
+    throw new Error('请选择市场和语言。')
   const state = readMockState()
   if (state.config.markets.some(market => market.marketCountry === country && market.marketLanguage === language))
     throw new Error('该市场与语言已存在。')
