@@ -27,6 +27,8 @@ export function createAppRouter() {
                 return { name: 'report-detail', params: { reportId }, query }
               if (view === 'report-center')
                 return { name: 'report-center', query }
+              if (view === 'overview')
+                return { name: 'overview', query }
               return { name: 'diagnosis' }
             },
           },
@@ -106,6 +108,8 @@ export function createAppRouter() {
   router.beforeEach(async (to) => {
     const geoContext = useGeoContextStore()
     let entryStatus = geoContext.entryStatus?.entryStatus
+    if (['overview', 'market-setup'].includes(String(to.name)) && ['starter', 'growth', 'pro'].includes(String(to.query.marketPlanPreview)))
+      return true
     if (to.name === 'onboarding') {
       if (to.query.preview === '1' || to.query.preflight === 'passed')
         return true
