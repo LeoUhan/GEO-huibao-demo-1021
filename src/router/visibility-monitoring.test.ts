@@ -22,6 +22,18 @@ describe('visibility monitoring route', () => {
     expect(router.currentRoute.value.query.returnTo).toBe('/visibility-monitoring')
   })
 
+  it('opens the market quota prototype and its add-market flow directly', async () => {
+    useGeoContextStore().entryStatus = { entryStatus: 'FIRST_TIME', marketId: 1, wizardId: null, wizardStatus: null, currentStep: null, maxReachedStep: null, stepStatus: null }
+    const router = createAppRouter()
+
+    await router.push('/?view=overview&marketPlanPreview=growth')
+    expect(router.currentRoute.value.name).toBe('overview')
+    expect(router.currentRoute.value.query.marketPlanPreview).toBe('growth')
+
+    await router.push('/market-setup?marketPlanPreview=growth')
+    expect(router.currentRoute.value.name).toBe('market-setup')
+  })
+
   it('registers report center inside the shared workbench layout', () => {
     const router = createAppRouter()
     const target = router.getRoutes().find(route => route.name === 'report-center')

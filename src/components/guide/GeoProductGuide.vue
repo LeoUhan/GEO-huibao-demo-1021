@@ -150,7 +150,7 @@ onMounted(() => {
   window.addEventListener('keydown', handleKey, true)
   window.addEventListener('resize', queueMeasure)
   document.addEventListener('scroll', queueMeasure, true)
-  if (isOnboarding.value) return
+  if (isOnboarding.value || route.query.marketPlanPreview) return
   let dismissed = false
   try { dismissed = localStorage.getItem(props.storageKey) === '1' } catch { /* Show the first-entry guide when storage is unavailable. */ }
   if (!dismissed) launch()

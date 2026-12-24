@@ -68,7 +68,7 @@ describe('market switcher', () => {
     ])
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/', component: { template: '<div />' } }],
+      routes: [{ path: '/', component: { template: '<div />' } }, { path: '/market-setup', name: 'market-setup', component: { template: '<div />' } }],
     })
     await router.push('/?marketPlanPreview=growth')
     await router.isReady()
@@ -77,6 +77,10 @@ describe('market switcher', () => {
 
     expect(wrapper.get('.market-switcher__quota').text()).toBe('已启用 3 / 4')
     expect(wrapper.get('.market-switcher__add').attributes('disabled')).toBeUndefined()
+    await wrapper.get('.market-switcher__add').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('market-setup')
+    expect(router.currentRoute.value.query.marketPlanPreview).toBe('growth')
     wrapper.unmount()
   })
 

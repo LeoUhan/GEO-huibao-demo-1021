@@ -32,7 +32,7 @@ const marketLimit = computed(() => {
   return activePlan.value.quota.marketCountLimit
 })
 const quotaReached = computed(() => marketLimit.value !== null && enabledCount.value >= marketLimit.value)
-const open = ref(props.popoverOnly)
+const open = ref(props.popoverOnly || !!route.query.marketPlanPreview)
 const root = ref<HTMLElement | null>(null)
 
 function onDocumentPointerDown(event: PointerEvent) {
@@ -79,7 +79,7 @@ function retryLoad() {
 
 function addMarket() {
   open.value = false
-  void router.push({ name: 'market-setup', query: { returnTo: router.currentRoute.value.fullPath } })
+  void router.push({ name: 'market-setup', query: { returnTo: router.currentRoute.value.fullPath, ...(route.query.marketPlanPreview ? { marketPlanPreview: route.query.marketPlanPreview } : {}) } })
 }
 
 onMounted(() => {
