@@ -77,7 +77,7 @@ export async function createSubMarket(input: SubMarketInput): Promise<MarketSwit
   const state = readMockState()
   if (state.config.markets.some(market => market.marketCountry === country && market.marketLanguage === language))
     throw new Error('该市场与语言已存在。')
-  if (state.config.markets.length >= activePlan.quota.marketCountLimit)
+  if (activePlan.quota.planCode !== 'pro' && state.config.markets.length >= activePlan.quota.marketCountLimit)
     throw new Error('市场额度已用完。')
   const marketId = Math.max(0, ...state.config.markets.map(market => market.id)) + 1
   const defaults = createSeedState().config
