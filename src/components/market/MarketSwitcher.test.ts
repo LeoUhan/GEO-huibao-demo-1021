@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   getMarkets: vi.fn(),
   getMarketEntryStatus: vi.fn(),
   getDictionary: vi.fn(),
+  getActivePlan: vi.fn(),
   switchMarket: vi.fn(),
 }))
 vi.mock('../../api/geo-config', () => api)
@@ -26,6 +27,7 @@ describe('market switcher', () => {
       ? [{ dictValue: 'us', dictLabel: '美国', extra: null, sort: 1 }]
       : [{ dictValue: 'de', dictLabel: '德语', extra: null, sort: 1 }, { dictValue: 'en', dictLabel: '英语', extra: null, sort: 2 }])
     api.switchMarket.mockResolvedValue({ marketId: 9, siteId: 'site-9' })
+    api.getActivePlan.mockResolvedValue({ quota: { planCode: 'pro', marketCountLimit: 5 } })
   })
 
   it('renders backend-provided markets and status, not hardcoded starter markets or quotas', async () => {
@@ -39,6 +41,7 @@ describe('market switcher', () => {
 
     expect(wrapper.get('.market-switcher__trigger strong').text()).toBe('主站 · 德语')
     await wrapper.get('.market-switcher__trigger').trigger('click')
+    expect(wrapper.get('.market-switcher__quota').text()).toBe('已启用 2 个')
     expect(wrapper.find('svg.lucide-chevron-down').exists()).toBe(true)
     expect(wrapper.findAll('.market-switcher__option').map(option => option.text())).toEqual([
       '🌐主站 · 德语当前',
@@ -54,6 +57,26 @@ describe('market switcher', () => {
     expect(api.switchMarket).toHaveBeenCalledWith(9)
     expect(routerGo).toHaveBeenCalledWith(0)
     expect(wrapper.emitted('selected')).toEqual([[9]])
+    wrapper.unmount()
+  })
+
+  it('shows the finite market limit in the growth preview', async () => {
+    api.getMarkets.mockResolvedValue([
+      { id: 1, status: 1, marketCountry: 'de', marketLanguage: 'de', subSiteName: 'APW Waterjet' },
+      { id: 2, status: 1, marketCountry: 'us', marketLanguage: 'en', subSiteName: 'APW Waterjet' },
+      { id: 3, status: 1, marketCountry: 'fr', marketLanguage: 'fr', subSiteName: 'APW Waterjet' },
+    ])
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/', component: { template: '<div />' } }],
+    })
+    await router.push('/?marketPlanPreview=growth')
+    await router.isReady()
+    const wrapper = mount(MarketSwitcher, { props: { popoverOnly: true }, global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(wrapper.get('.market-switcher__quota').text()).toBe('已启用 3 / 4')
+    expect(wrapper.get('.market-switcher__add').attributes('disabled')).toBeUndefined()
     wrapper.unmount()
   })
 

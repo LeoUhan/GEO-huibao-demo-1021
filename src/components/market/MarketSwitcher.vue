@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import type { ActivePlanRecord } from '../../api/geo-config'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getActivePlan } from '../../api/geo-config'
 import { useServerMarkets } from '../../composables/use-server-markets'
 import AppIcon from '../ui/icons/AppIcon.vue'
 
@@ -15,7 +17,21 @@ const emit = defineEmits<{
   dismissed: []
 }>()
 const router = useRouter()
+const route = useRoute()
 const marketContext = useServerMarkets()
+const activePlan = ref<ActivePlanRecord | null>(null)
+const enabledCount = computed(() => marketContext.items.value.filter(market => market.enabled).length)
+const marketLimit = computed(() => {
+  // Preview links let the prototype show finite tiers without changing its demo account.
+  if (route.query.marketPlanPreview === 'starter')
+    return 1
+  if (route.query.marketPlanPreview === 'growth')
+    return 4
+  if (!activePlan.value || activePlan.value.quota.planCode === 'pro')
+    return null
+  return activePlan.value.quota.marketCountLimit
+})
+const quotaReached = computed(() => marketLimit.value !== null && enabledCount.value >= marketLimit.value)
 const open = ref(props.popoverOnly)
 const root = ref<HTMLElement | null>(null)
 
@@ -70,6 +86,7 @@ onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeydown)
   void marketContext.load()
+  void getActivePlan().then(plan => { activePlan.value = plan }).catch(() => {})
 })
 
 onBeforeUnmount(() => {
@@ -95,9 +112,12 @@ onBeforeUnmount(() => {
     </button>
 
     <div v-if="open" class="market-switcher__popover" :class="{ 'market-switcher__popover--embedded': props.popoverOnly }" role="menu" aria-label="市场列表">
-      <p class="market-switcher__caption">
-        市场列表
-      </p>
+      <div class="market-switcher__heading">
+        <p class="market-switcher__caption">市场列表</p>
+        <span v-if="!marketContext.loading.value && !marketContext.error.value && activePlan" class="market-switcher__quota">
+          已启用 {{ enabledCount }}{{ marketLimit === null ? ' 个' : ` / ${marketLimit}` }}
+        </span>
+      </div>
       <div v-if="marketContext.error.value" class="market-switcher__error" role="alert">
         <span>{{ marketContext.error.value }}</span>
         <button type="button" @click="retryLoad">
@@ -126,10 +146,7 @@ onBeforeUnmount(() => {
         <span v-if="market.id === marketContext.activeMarketId.value" class="market-switcher__status is-current">当前</span>
         <span v-else class="market-switcher__status" :class="{ 'is-pending': !market.enabled }">{{ market.enabled ? '已启用' : '待配置' }}</span>
       </button>
-      <p class="market-switcher__footnote">
-        市场及启用状态由 GEO 服务提供
-      </p>
-      <button class="market-switcher__add" type="button" @click="addMarket">＋ 新增子市场</button>
+      <button class="market-switcher__add" type="button" :disabled="quotaReached" @click="addMarket">{{ quotaReached ? '市场额度已用完' : '＋ 新增子市场' }}</button>
     </div>
   </div>
 </template>
@@ -146,7 +163,9 @@ onBeforeUnmount(() => {
 .market-switcher__chevron.is-open { transform: rotate(180deg); }
 .market-switcher__popover { position: absolute; top: calc(100% + 8px); right: 0; box-sizing: border-box; width: min(380px, calc(100vw - 24px)); max-height: min(380px, calc(100vh - 110px)); overflow-y: auto; padding: 12px; border: 1px solid color-mix(in srgb, var(--action-accent) 20%, var(--border-default)); border-radius: 16px; background: radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--action-accent) 7%, transparent), transparent 60%), var(--background-primary); box-shadow: 0 20px 52px rgb(25 43 70 / 18%), 0 4px 14px color-mix(in srgb, var(--action-accent) 10%, transparent); }
 .market-switcher__popover--embedded { position: static; width: 100%; max-height: min(420px, calc(100vh - 140px)); padding: 2px; border: 0; border-radius: 0; box-shadow: none; }
-.market-switcher__caption { margin: 0 4px 10px; color: var(--text-secondary); font-size: 13px; font-weight: 650; }
+.market-switcher__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px 10px; }
+.market-switcher__caption { margin: 0; color: var(--text-secondary); font-size: 13px; font-weight: 650; }
+.market-switcher__quota { color: var(--text-muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .market-switcher__option { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid transparent; border-radius: 11px; background: transparent; color: var(--text-primary); text-align: left; cursor: pointer; transition: background 140ms ease, border-color 140ms ease, transform 140ms ease; }
 .market-switcher__option:hover { background: var(--action-subtle-background); }
 .market-switcher__option.is-current { border-color: color-mix(in srgb, var(--action-accent) 18%, transparent); background: linear-gradient(105deg, color-mix(in srgb, var(--action-accent) 10%, var(--background-primary)), color-mix(in srgb, var(--action-accent) 4%, var(--background-primary))); }
@@ -160,7 +179,7 @@ onBeforeUnmount(() => {
 .market-switcher__error { display: grid; gap: 8px; margin: 8px; padding: 10px; border-radius: 8px; background: var(--status-error-background); color: var(--status-error-foreground); font-size: var(--font-size-caption); }
 .market-switcher__error button { justify-self: start; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .market-switcher__empty { margin: 8px; color: var(--text-muted); font-size: var(--font-size-caption); }
-.market-switcher__footnote { margin: 10px 4px 0; padding: 10px 0 0; border-top: 1px solid color-mix(in srgb, var(--action-accent) 12%, var(--border-divider)); color: var(--text-muted); font-size: 11px; line-height: 16px; }
 .market-switcher__add { width: 100%; margin-top: 10px; padding: 10px; border: 1px solid var(--action-accent); border-radius: 9px; background: var(--action-subtle-background); color: var(--action-accent); font: inherit; font-weight: 650; cursor: pointer; }
+.market-switcher__add:disabled { border-color: var(--border-default); background: var(--background-secondary); color: var(--text-muted); cursor: not-allowed; }
 @media (max-width: 680px) { .market-switcher { width: min(100%, 320px); } .market-switcher__trigger { gap: 7px; padding-inline: 10px; } .market-switcher__trigger strong { font-size: 13px; } .market-switcher__popover { width: min(360px, calc(100vw - 24px)); } }
 </style>
