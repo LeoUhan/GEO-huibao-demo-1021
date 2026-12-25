@@ -37,7 +37,7 @@ const emit = defineEmits<{
   >
     <div class="generate-latest-dialog__content">
       <p class="generate-latest-dialog__intro">
-        为当前市场重新采集监测数据并生成最新报告。
+        为所有已启用市场重新采集监测数据，并分别生成最新报告。
       </p>
 
       <dl class="generate-latest-dialog__facts">
@@ -65,7 +65,7 @@ const emit = defineEmits<{
           本次为当前市场生成报告，不消耗生成额度。
         </template>
         <template v-else-if="remaining !== null">
-          全市场剩余 {{ remaining }} 次；本次将消耗 1 次共享额度，其他市场可用次数同步减少。
+          本次会为所有已启用市场分别生成报告，只扣减 1 次全市场共享额度。
         </template>
         <template v-else>
           当前无法确认剩余生成次数，请稍后重试。
