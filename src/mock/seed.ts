@@ -63,6 +63,6 @@ export function createSeedState(): MockState {
     },
     tasks: initialTasks,
     diagnosis: { findings: auditFindings, strategies },
-    reports: { quota: initialMonthlyQuota, items: initialReports },
+    reports: { quota: initialMonthlyQuota, quotaPlanLimit: initialMonthlyQuota, items: initialReports },
   } as MockState)
 }

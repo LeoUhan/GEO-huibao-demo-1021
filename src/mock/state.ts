@@ -98,7 +98,7 @@ export interface MockState {
   }
   tasks: GeoTask[]
   diagnosis: { findings: unknown[], strategies: unknown[] }
-  reports: { quota: number, items: ReportRecord[] }
+  reports: { quota: number, quotaPlanLimit?: number, items: ReportRecord[] }
 }
 
 export interface MockMarketReview {

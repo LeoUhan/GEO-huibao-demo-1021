@@ -84,7 +84,7 @@ function requestGenerate() {
     <div class="latest-report__actions">
       <span v-if="quotaReady && quotaTotal >= 0" class="shared-quota" data-testid="shared-quota">
         <template v-if="quotaTotal === 0">全市场共享 · 不限次数</template>
-        <template v-else>全市场共享 · 本月已用 {{ Math.max(0, quotaTotal - (remaining ?? 0)) }}/{{ quotaTotal }}</template>
+        <template v-else>全市场共享 · 剩余 {{ remaining ?? 0 }} / {{ quotaTotal }} 次</template>
       </span>
         <button
           class="report-primary-button"
@@ -120,7 +120,7 @@ function requestGenerate() {
 .latest-report__meta > :first-child { padding-left: 0; }
 .latest-report__meta strong { color: var(--text-primary); font-weight: 600; }
 .latest-report__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 16px; }
-.shared-quota { color: var(--text-secondary); font-size: 13px; white-space: nowrap; }
+.shared-quota { padding: 7px 11px; border: 1px solid color-mix(in srgb, var(--action-accent) 18%, var(--border-default)); border-radius: 999px; color: var(--action-accent); background: var(--action-subtle-background); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .report-primary-button { min-height: 36px; padding: 0 12px; border: 1px solid var(--action-accent); border-radius: var(--radius-control); color: var(--text-on-accent, #fff); background: var(--action-accent); font: inherit; font-size: 14px; line-height: 22px; font-weight: 600; cursor: pointer; transition: background-color var(--motion-fast), border-color var(--motion-fast); }
 .report-primary-button:hover:not(:disabled) { background: var(--action-primary-hover, var(--action-accent)); border-color: var(--action-primary-hover, var(--action-accent)); }
 .report-primary-button:disabled { cursor: not-allowed; opacity: 0.58; }
