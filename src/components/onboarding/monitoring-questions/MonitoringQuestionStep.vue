@@ -9,6 +9,7 @@ import OnboardingHelp from '../shared/OnboardingHelp.vue'
 import OnboardingSteps from '../shared/OnboardingSteps.vue'
 import CustomMonitoringQuestionDialog from './CustomMonitoringQuestionDialog.vue'
 import { canSelectMonitoringQuestion, limitSelectedQuestionIds, maxMonitoringQuestions } from './monitoring-question-selection'
+import { sharedQuestionQuota } from '../../../mock/shared-question-quota'
 
 const props = defineProps<{
   currentStep: number
@@ -45,8 +46,9 @@ const candidates = computed(() => {
   })
   return [...unique.values()].filter(question => !removedQuestionIds.value.includes(question.id))
 })
-const selectionLimit = computed(() => props.questionLimit ?? maxMonitoringQuestions)
 const selectedCount = computed(() => props.selectedIds.length)
+const quota = computed(() => sharedQuestionQuota(selectedCount.value, props.questionLimit ?? maxMonitoringQuestions))
+const selectionLimit = computed(() => Math.max(selectedCount.value, quota.value.limit - quota.value.other))
 const customDialogOpen = shallowRef(false)
 const editingQuestion = shallowRef<MonitoringQuestion | null>(null)
 
@@ -133,7 +135,7 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
         <h1 class="page-header__title">
           {{ marketSetup ? '配置该市场监测问题' : '确认首次监测问题' }}
         </h1>
-        <OnboardingHelp label="监测问题说明" :message="marketSetup ? '为该市场选择首次监测的问题；问题配置与其他市场独立。正式环境将按目标市场和语言生成候选问题。' : '候选问题由后端生成；可选条数按当前套餐额度执行。自定义监测问题由用户输入；关键词、类型、人设、阶段、意图和主要关注问题通过下拉选择。'" />
+        <OnboardingHelp label="监测问题说明" message="候选问题按当前市场语言生成；已选问题占用所有市场共享的监测问题额度。" />
       </div>
     </header>
 
@@ -144,28 +146,32 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
         <div>
           <div class="monitoring-question-panel__title-row">
             <h2 id="monitoring-question-title" class="knowledge-panel__title">
-              {{ marketSetup ? '该市场监测问题列表' : '监测问题列表' }}
+              AI 生成的候选问题
             </h2>
             <OnboardingHelp label="监测问题列表说明" message="问题 · 关键词 · 类型 · 买家人设 · 采购阶段 · 意图 · 主要关注问题" />
           </div>
           <p class="monitoring-question-panel__description">
-            {{ marketSetup ? `当前配置市场：${market || '尚未设置'} · ${language || '尚未设置'}。可从该市场的问题列表中选择首次监测问题，或手动添加。` : `当前市场：${market || '尚未设置'} · ${language || '尚未设置'}。列表包含 AI 生成和手动添加的问题，可选择最多 ${selectionLimit} 条用于首次监测。` }}
+            当前市场：{{ market || '尚未设置' }} · {{ language || '尚未设置' }}。候选问题按当前市场语言生成，与其他市场共享额度。
           </p>
         </div>
         <div class="monitoring-question-panel__header-actions">
           <div class="monitoring-question-panel__counts" aria-live="polite">
             <Tag tone="blue" variant="soft" size="sm">
-              已选择 {{ selectedCount }} / {{ selectionLimit }}
+              本市场已选 {{ selectedCount }}
             </Tag>
             <Tag tone="neutral" variant="soft" size="sm">
-              {{ candidates.length }} 条问题
+              剩余可选 {{ quota.remaining }} · {{ candidates.length }} 条候选
             </Tag>
           </div>
-          <Button variant="primary" :disabled="selectionSaving" @click="addMonitoringQuestion">
+          <Button variant="primary" :disabled="selectionSaving || quota.remaining === 0" @click="addMonitoringQuestion">
             <AppIcon name="add" :size="16" aria-hidden="true" />
             添加监测问题
           </Button>
         </div>
+      </div>
+      <div class="monitoring-question-shared-quota" aria-label="全市场共享监测问题额度">
+        <div class="monitoring-question-shared-quota__bar"><span :style="{ width: `${quota.current / quota.limit * 100}%` }" /><span :style="{ width: `${quota.other / quota.limit * 100}%` }" /></div>
+        <p>套餐共 {{ quota.limit }} 条（全市场共享） · 本市场 {{ quota.current }} 条 · 其他市场 {{ quota.other }} 条 · 剩余 {{ quota.remaining }} 条</p>
       </div>
 
       <div class="monitoring-question-panel__table">
@@ -245,6 +251,11 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
 </template>
 
 <style scoped>
+.monitoring-question-shared-quota { padding: 14px 20px; border-bottom: 1px solid var(--border-default); }
+.monitoring-question-shared-quota__bar { display: flex; height: 10px; overflow: hidden; border-radius: 8px; background: #e5e7eb; }
+.monitoring-question-shared-quota__bar span:first-child { background: #2849b8; }
+.monitoring-question-shared-quota__bar span:nth-child(2) { background: #7589ae; }
+.monitoring-question-shared-quota p { margin: 8px 0 0; color: var(--text-secondary); font-size: 13px; }
 .monitoring-question-step { display: grid; gap: var(--space-5); min-width: 0; }
 .monitoring-question-step .page-header { margin-bottom: 0; }
 .monitoring-question-step :deep(.onboarding-steps) { margin-bottom: 0; }

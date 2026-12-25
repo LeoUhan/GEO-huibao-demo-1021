@@ -69,6 +69,7 @@ const overviewStats = computed(() => toMonitoringOverviewMetrics({
 const settingsOpen = shallowRef(false)
 const activePlanName = shallowRef('')
 const activePlanCode = shallowRef('')
+const questionLimit = shallowRef(100)
 const planFrequency = computed(() => frequencyForPlan(activePlanCode.value, activePlanName.value, monitoringSchedule.schedule.value?.scheduleType))
 const enableConfirmationOpen = shallowRef(false)
 const setupTabs = [
@@ -159,6 +160,7 @@ onMounted(() => {
     if (planResult.status === 'fulfilled') {
       activePlanName.value = planResult.value.quota.planName
       activePlanCode.value = planResult.value.quota.planCode
+      questionLimit.value = planResult.value.quota.questionCountLimit
     }
   })
   void monitoringRound.load()
@@ -352,6 +354,7 @@ async function launchManualRound() {
         :monitoring-enabled="monitoringEnabled"
         :persist-question="addCurrentMonitoringQuestion"
         :persist-questions="updateCurrentMonitoringQuestions"
+        :question-limit="questionLimit"
         :loading="marketConfiguration.loading.value"
         :recommendations-pending="brandRecommendationPending"
         :errors="marketConfiguration.errors.value"

@@ -6,6 +6,7 @@ import type { DataListColumn } from '../../ui/ce/data-list/types'
 import type { DropdownSelectOption } from '../../ui/ce/dropdown-select/types'
 import type { KnowledgeEditorTab } from './CurrentBrandKnowledge.vue'
 import { computed, ref, shallowRef } from 'vue'
+import { sharedQuestionQuota } from '../../../mock/shared-question-quota'
 import BuyerPersonaEditorDialog from '../../onboarding/buyer-persona/BuyerPersonaEditorDialog.vue'
 import { Button, DataList } from '../../ui/ce'
 import Spinner from '../../ui/ce/spinner/Spinner.vue'
@@ -17,6 +18,7 @@ const props = defineProps<{
   stage: 1 | 2 | 3
   personas: readonly BuyerPersonaRecord[]
   questions: readonly MonitoringQuestionRecord[]
+  questionLimit?: number
   themes: readonly MarketThemeRecord[]
   personaTypeOptions: readonly DropdownSelectOption[]
   purchaseStageOptions: readonly DropdownSelectOption[]
@@ -34,6 +36,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{ retry: [], editKnowledge: [tab: KnowledgeEditorTab], viewKnowledge: [tab: KnowledgeEditorTab], reviewCompetitors: [], manageRecommendations: [] }>()
+const questionQuota = computed(() => sharedQuestionQuota(props.questions.length, props.questionLimit ?? 100))
 const personaEditorOpen = shallowRef(false)
 const personaEditorMode = ref<'edit' | 'view'>('edit')
 const addQuestionOpen = shallowRef(false)
@@ -149,7 +152,7 @@ function personaStages(persona: BuyerPersonaRecord) {
         <Button variant="outline" :disabled="loading" @click="editQuestionsOpen = true">
           编辑问题
         </Button>
-        <Button variant="primary" :disabled="loading" @click="addQuestionOpen = true">
+        <Button variant="primary" :disabled="loading || questionQuota.remaining === 0" @click="addQuestionOpen = true">
           添加监测问题
         </Button>
       </div>
@@ -198,6 +201,7 @@ function personaStages(persona: BuyerPersonaRecord) {
         </Button>
       </p>
       <div v-else class="market-config__questions">
+        <p class="market-config__quota">本市场 {{ questions.length }} 条 · 剩余可用 {{ questionQuota.remaining }} 条（全市场 {{ questionQuota.used }}/{{ questionQuota.limit }}）</p>
         <section v-if="recommendationsPending" class="recommendation-notice" aria-label="AI 推荐问题待处理">
           <div>
             <strong>AI 推荐问题已生成，待你处理</strong>
@@ -248,7 +252,7 @@ function personaStages(persona: BuyerPersonaRecord) {
     </template>
     <template v-if="stage === 3">
       <AddMonitoringQuestionDialog v-model:open="addQuestionOpen" :options="questionOptions" :enabled="monitoringEnabled" :persist-question="persistQuestion" />
-      <BulkMonitoringQuestionsDialog v-model:open="editQuestionsOpen" :questions="questions.map(asQuestion)" market="当前市场" :question-count="questions.length" :options="questionOptions" :enabled="monitoringEnabled" :persist-questions="persistQuestions" />
+      <BulkMonitoringQuestionsDialog v-model:open="editQuestionsOpen" :questions="questions.map(asQuestion)" market="当前市场" :question-count="questions.length" :shared-remaining="questionQuota.remaining" :shared-used="questionQuota.used" :shared-limit="questionQuota.limit" :options="questionOptions" :enabled="monitoringEnabled" :persist-questions="persistQuestions" />
     </template>
     <BuyerPersonaEditorDialog
       v-if="stage === 2"
