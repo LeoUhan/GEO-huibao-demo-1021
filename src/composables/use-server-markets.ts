@@ -9,6 +9,7 @@ export interface ServerMarketOption {
   country: string
   language: string
   enabled: boolean
+  configuring: boolean
 }
 
 function dictionaryLabels(items: GeoDictionaryItem[]) {
@@ -30,6 +31,7 @@ function toMarketOption(market: GeoMarket, countries: Map<string, string>, langu
     country,
     language,
     enabled: market.status === 1,
+    configuring: market.status === 2,
   }
 }
 
