@@ -30,6 +30,7 @@ import type { MockCompetitor, MockRecommendation } from './state'
 import { defaultMonitoringPlatformsForPlan, normalizeMonitoringPlatform } from '../components/onboarding/monitoring-plan/monitoring-plan'
 import { isMarketPaused, marketPersonas, marketQuestions, readMockState, updateMockState } from './repository'
 import { createSeedState } from './seed'
+import { sharedQuestionQuota } from './shared-question-quota'
 
 const delay = () => new Promise<void>(resolve => window.setTimeout(resolve, 35))
 const clone = <T>(value: T): T => structuredClone(value)
@@ -232,6 +233,8 @@ export async function updateQuestion(id: number, input: QuestionUpdateInput): Pr
   })
 }
 export async function replaceMonitoringQuestions(questions: Array<QuestionUpdateInput & { id?: number }>): Promise<void> {
+  if (sharedQuestionQuota(questions.length, activePlan.quota.questionCountLimit).used > activePlan.quota.questionCountLimit)
+    throw new Error('全市场共享监测问题额度不足')
   updateMockState((draft) => {
     const previous = new Map(draft.config.questions.map(question => [question.id, question]))
     draft.config.questions = questions.map(({ id, ...fields }) => {
@@ -245,6 +248,8 @@ export async function replaceMonitoringQuestions(questions: Array<QuestionUpdate
 
 export async function updateFirstSelected(input: QuestionFirstSelectInput): Promise<void> {
   const selected = new Set(input.questionIds ?? input.candidateIds ?? [])
+  if (sharedQuestionQuota(selected.size, activePlan.quota.questionCountLimit).used > activePlan.quota.questionCountLimit)
+    throw new Error('全市场共享监测问题额度不足')
   updateMockState((draft) => { draft.config.questions.forEach((item) => { item.isFirstSelected = selected.has(item.id) ? 1 : 0 }) })
 }
 export async function selectPlatform(input: PlatformSelectInput): Promise<number> {

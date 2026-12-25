@@ -13,6 +13,9 @@ const props = defineProps<{
   questions: readonly MonitoringQuestion[]
   market: string
   questionCount: number
+  sharedRemaining?: number
+  sharedUsed?: number
+  sharedLimit?: number
   enabled?: boolean
   persistQuestions?: (questions: MonitoringQuestion[]) => Promise<void>
   options: Record<QuestionField, readonly DropdownSelectOption[]>
@@ -42,6 +45,8 @@ watch(open, (isOpen) => {
 })
 
 function addDraft() {
+  if (props.sharedRemaining !== undefined && drafts.value.length - props.questions.length >= props.sharedRemaining)
+    return
   const nextIndex = [...props.questions, ...drafts.value].reduce((max, question) => Math.max(max, Number(question.id.match(/\d+$/)?.[0] ?? 0)), 0) + 1
   const template = props.questions[0]
   drafts.value.push({
@@ -101,8 +106,9 @@ async function confirmSave() {
   >
     <div class="vm-bulk-question-editor">
       <div class="vm-bulk-question-editor__toolbar">
-        <p>{{ market }} · {{ questionCount }} 条问题；所有修改统一保存</p>
-        <Button class="vm-bulk-question-add" variant="outline" @click="addDraft">
+        <p v-if="sharedRemaining !== undefined">当前市场 {{ drafts.length }} 条 · 剩余可加 {{ Math.max(0, sharedRemaining - (drafts.length - questions.length)) }} 条（全市场 {{ (sharedUsed ?? questionCount) + drafts.length - questions.length }}/{{ sharedLimit }}）</p>
+        <p v-else>{{ market }} · {{ questionCount }} 条问题；所有修改统一保存</p>
+        <Button class="vm-bulk-question-add" variant="outline" :disabled="sharedRemaining !== undefined && drafts.length - questions.length >= sharedRemaining" @click="addDraft">
           + 新增问题
         </Button>
       </div>
