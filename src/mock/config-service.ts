@@ -28,13 +28,16 @@ import type {
 } from '../api/geo-config'
 import type { MockCompetitor, MockRecommendation } from './state'
 import { defaultMonitoringPlatformsForPlan, normalizeMonitoringPlatform } from '../components/onboarding/monitoring-plan/monitoring-plan'
-import { isMarketPaused, marketPersonas, marketQuestions, readMockState, updateMockState } from './repository'
+import { isMarketPaused, marketPersonas, marketQuestions, questionPreview, readMockState, updateMockState } from './repository'
 import { createSeedState } from './seed'
 import { sharedQuestionQuota } from './shared-question-quota'
 
 const delay = () => new Promise<void>(resolve => window.setTimeout(resolve, 35))
 const clone = <T>(value: T): T => structuredClone(value)
 const activePlan: ActivePlanRecord = { id: 1, siteId: 1001, planId: 3, quota: { planCode: 'pro', planName: '专业版', questionCountLimit: 100, aiPlatformCountLimit: 10, repeatCountLimit: 10, personaCountLimit: 6, competitorCountLimit: 5, themeCountLimit: 20, marketCountLimit: 5, monthlyReportLimit: 5 }, startDate: '2026-01-01', endDate: '2027-01-01', status: 1 }
+if (questionPreview)
+  Object.assign(activePlan.quota, { planCode: 'growth', planName: '成长版', questionCountLimit: 40, marketCountLimit: 4 })
+
 
 function nextId() {
   const state = updateMockState((draft) => { draft.config.nextId += 1 })

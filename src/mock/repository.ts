@@ -2,7 +2,48 @@ import type { MockRoundConfiguration, MockState } from './state'
 import { initialReports } from '../data/report-center-data'
 import { createSeedState, demoAdditionalMarkets } from './seed'
 
-export const MOCK_STORAGE_KEY = 'geo-agent-web-mock:v1'
+export const questionPreview = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('questionPreview') === 'growth'
+export const MOCK_STORAGE_KEY = questionPreview ? 'geo-agent-web-mock:question-preview' : 'geo-agent-web-mock:v1'
+
+function initialState() {
+  const state = createSeedState()
+  if (!questionPreview)
+    return state
+
+  const { config } = state
+  config.wizard = { ...config.wizard, entryStatus: 'CONTINUE_WIZARD', currentStep: 3, maxReachedStep: 3 }
+  const examples = config.questions
+  const topics = ['CFRP', 'Titan', 'Glas', 'Keramik', 'Edelstahl', 'Aluminium']
+  const prompts = [
+    (material: string) => `Welche Schnittgeschwindigkeit empfiehlt sich für ${material}?`,
+    (material: string) => `Wie hoch sind die Kosten pro Schnittmeter bei ${material}?`,
+    (material: string) => `Wie lässt sich die Kantenqualität bei ${material} verbessern?`,
+    (material: string) => `Welche Toleranzen sind beim Wasserstrahlschneiden von ${material} möglich?`,
+    (material: string) => `Welche Düsen eignen sich für das Schneiden von ${material}?`,
+  ]
+  config.questions = [...examples, ...topics.flatMap((material, index) => prompts.map((prompt, offset) => ({
+    ...examples[offset]!, id: 600 + index * prompts.length + offset, questionContent: prompt(material),
+    keyword: material, isFirstSelected: 0,
+  })))]
+  config.questions.forEach((question, index) => { question.isFirstSelected = index < 5 ? 1 : 0 })
+  const english = ['carbon fibre', 'titanium', 'glass', 'ceramics', 'stainless steel']
+  const french = ['le carbone', 'le titane', 'le verre', 'la céramique', 'l’acier']
+  const usedQuestions = (start: number, texts: string[]) => texts.map((questionContent, index) => ({
+    ...examples[index % examples.length]!, id: start + index, isFirstSelected: 1, questionContent,
+  }))
+  config.questionsByMarket = {
+    2: usedQuestions(701, english.flatMap(material => [
+      `How much does waterjet cutting cost for ${material}?`,
+      `What tolerances are possible when cutting ${material} with a waterjet?`,
+      `Which waterjet nozzle is best for ${material}?`,
+    ])),
+    3: usedQuestions(801, french.flatMap(material => [
+      `Quel est le coût de la découpe au jet d’eau pour ${material} ?`,
+      `Quelle pression choisir pour découper ${material} ?`,
+    ])),
+  }
+  return state
+}
 
 function cloneState(state: MockState): MockState {
   return structuredClone(state)
@@ -51,7 +92,7 @@ export function readMockState(storage = getBrowserStorage()): MockState {
     // A malformed or inaccessible value is replaced with a complete seed below.
   }
 
-  const seed = createSeedState()
+  const seed = initialState()
   save(storage, seed)
   return cloneState(seed)
 }
@@ -178,7 +219,7 @@ export function updateMockState(mutator: (draft: MockState) => void, storage = g
 }
 
 export function resetMockState(storage = getBrowserStorage()): MockState {
-  const seed = createSeedState()
+  const seed = initialState()
   save(storage, seed)
   return cloneState(seed)
 }
