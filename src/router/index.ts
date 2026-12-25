@@ -74,6 +74,7 @@ export function createAppRouter() {
             component: () => import('../views/ReportCenterView.vue'),
             meta: { title: '报告中心', requiresOnboarding: true },
           },
+          { path: 'content-verification', name: 'content-verification', component: () => import('../views/ContentVerificationView.vue'), meta: { title: '品牌内容核验', requiresOnboarding: true } },
           {
             path: 'onboarding',
             name: 'onboarding',
