@@ -178,7 +178,8 @@ onMounted(() => {
   if (route.query.resetReportQuota !== '1')
     return
   updateMockState((draft) => {
-    draft.reports.quota = 2
+    draft.reports.quota = quotaTotal.value > 0 ? quotaTotal.value : 5
+    draft.reports.quotaPlanLimit = quotaTotal.value > 0 ? quotaTotal.value : 5
   })
   const url = new URL(window.location.href)
   url.searchParams.delete('resetReportQuota')

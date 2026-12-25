@@ -27,14 +27,22 @@ export async function getReportList(params: ReportListParams): Promise<ReportLis
   return { counts: { all: records.length, weekly: count('weekly'), monthly: count('monthly'), quarterly: count('quarterly'), latest: count('latest') }, page: { total: filtered.length, pageNum, pageSize, records: filtered.slice((pageNum - 1) * pageSize, pageNum * pageSize) } }
 }
 export async function getReportQuota(_siteId: string): Promise<ReportQuotaResponse> {
-  const state = readMockState()
   const plan = await getActivePlan()
   const monthlyLimit = plan.quota.monthlyReportLimit
+  let state = readMockState()
+  if (state.reports.quotaPlanLimit !== monthlyLimit) {
+    updateMockState((draft) => {
+      draft.reports.quota = monthlyLimit
+      draft.reports.quotaPlanLimit = monthlyLimit
+    })
+    state = readMockState()
+  }
   const residueCount = monthlyLimit === 0 ? null : Math.max(0, Math.min(monthlyLimit, state.reports.quota))
   const usedCount = monthlyLimit === 0 ? 0 : monthlyLimit - (residueCount ?? 0)
   return { monthlyLimit, usedCount, residueCount, exhausted: monthlyLimit > 0 && residueCount === 0, billingMonth: new Date().toISOString().slice(0, 7) }
 }
 export async function generateLatestReport(request: GenerateLatestReportRequest): Promise<GenerateLatestReportResponse> {
+  await getReportQuota(request.siteId)
   const state = readMockState()
   const plan = await getActivePlan()
   const latestRound = state.monitoring.rounds.find(round => (round.marketId ?? state.config.activeMarketId) === request.marketId)
@@ -49,6 +57,7 @@ export async function generateLatestReport(request: GenerateLatestReportRequest)
     draft.reports.items = result.reports
     if (plan.quota.monthlyReportLimit > 0)
       draft.reports.quota = result.quota
+    draft.reports.quotaPlanLimit = plan.quota.monthlyReportLimit
   })
   return { taskNo: `MOCK-${mockReportId(result.report)}`, status: 2 }
 }
