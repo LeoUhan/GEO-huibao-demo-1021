@@ -71,8 +71,15 @@ onMounted(() => {
 async function loadWizard() {
   try {
     await wizard.load()
-    if (route.query.preview === '1')
+    if (route.query.preview === '1' && route.query.questionPreview === 'growth') {
+      if (store.currentStep !== 2) {
+        await wizard.loadStep(2)
+        store.currentStep = 2
+      }
+    }
+    else if (route.query.preview === '1') {
       store.currentStep = 0
+    }
   }
   catch {
     showToast(wizard.error.value ? `新人引导加载失败：${wizard.error.value}` : '新人引导加载失败', 'error')
