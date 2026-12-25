@@ -9,6 +9,7 @@ const props = withDefaults(defineProps<{
   quotaTotal: number
   quotaReady: boolean
   canGenerate: boolean
+  scopeLabel?: string
   questionCount?: number
   platformCount?: number
 }>(), {
@@ -59,7 +60,7 @@ function formatScopeSummary(value: string | undefined): string {
   return [marketLabel, languageLabel].filter(Boolean).join(' × ')
 }
 
-const scopeLabel = computed(() => formatScopeSummary(props.report?.scopeSummary))
+const scopeLabel = computed(() => props.scopeLabel || formatScopeSummary(props.report?.scopeSummary))
 function requestGenerate() {
   emit('generate', {
     scopeLabel: scopeLabel.value,
@@ -80,7 +81,11 @@ function requestGenerate() {
         </h2>
         <span class="report-info" role="img" title="汇总当前监测配置与最近一次采样结果" aria-label="最新报告说明"><AppIcon name="help" :size="16" aria-hidden="true" /></span>
       </div>
-      <div class="latest-report__actions">
+    <div class="latest-report__actions">
+      <span v-if="quotaReady && quotaTotal >= 0" class="shared-quota" data-testid="shared-quota">
+        <template v-if="quotaTotal === 0">全市场共享 · 不限次数</template>
+        <template v-else>全市场共享 · 本月已用 {{ Math.max(0, quotaTotal - (remaining ?? 0)) }}/{{ quotaTotal }}</template>
+      </span>
         <button
           class="report-primary-button"
           data-testid="generate-latest"
@@ -115,6 +120,7 @@ function requestGenerate() {
 .latest-report__meta > :first-child { padding-left: 0; }
 .latest-report__meta strong { color: var(--text-primary); font-weight: 600; }
 .latest-report__actions { display: flex; flex: 0 0 auto; align-items: center; gap: 16px; }
+.shared-quota { color: var(--text-secondary); font-size: 13px; white-space: nowrap; }
 .report-primary-button { min-height: 36px; padding: 0 12px; border: 1px solid var(--action-accent); border-radius: var(--radius-control); color: var(--text-on-accent, #fff); background: var(--action-accent); font: inherit; font-size: 14px; line-height: 22px; font-weight: 600; cursor: pointer; transition: background-color var(--motion-fast), border-color var(--motion-fast); }
 .report-primary-button:hover:not(:disabled) { background: var(--action-primary-hover, var(--action-accent)); border-color: var(--action-primary-hover, var(--action-accent)); }
 .report-primary-button:disabled { cursor: not-allowed; opacity: 0.58; }

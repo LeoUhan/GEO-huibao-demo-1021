@@ -1,12 +1,13 @@
 import type { GenerateLatestReportRequest, GenerateLatestReportResponse, ReportDetailBundle, ReportListItem, ReportListParams, ReportListResponse, ReportQuotaResponse } from '../api/reports'
 import type { ReportRecord } from '../data/report-center-data'
 import { createDemoReport } from '../data/report-center-data'
+import { getActivePlan } from './config-service'
 import { readMockState, updateMockState } from './repository'
 
 const reportTypeCode = { weekly: 1, monthly: 2, quarterly: 3, adhoc: 4, expert: 5 } as const
 export function mockReportId(report: ReportRecord): number {
   const dateDigits = report.date.replaceAll('-', '').slice(-8)
-  return Number(`${reportTypeCode[report.type]}${dateDigits}`)
+  return Number(`${reportTypeCode[report.type]}${dateDigits}${report.marketId ?? 0}`)
 }
 export function findMockReportById(id: string | number): ReportRecord | undefined {
   return readMockState().reports.items.find(item => item.id === id || mockReportId(item) === Number(id))
@@ -15,7 +16,7 @@ function toListItem(report: ReportRecord): ReportListItem {
   const date = `${report.date}T00:00:00`
   const type = report.type === 'adhoc' || report.type === 'expert' ? 'latest' : report.type
   const status = report.status === 'generated' ? 1 : report.status === 'failed' ? 2 : report.status === 'archived' ? 3 : 0
-  return { reportId: mockReportId(report), reportNo: report.id, reportType: type, reportName: report.title, reportFocus: report.summary, reportTags: JSON.stringify(report.tags), periodStart: date, periodEnd: date, scopeSummary: report.scopeSummary ?? '德国 · 德语', status, empty: report.empty ?? false, createTime: date }
+  return { reportId: mockReportId(report), marketId: report.marketId, reportNo: report.id, reportType: type, reportName: report.title, reportFocus: report.summary, reportTags: JSON.stringify(report.tags), periodStart: date, periodEnd: date, scopeSummary: report.scopeSummary ?? '德国 · 德语', status, empty: report.empty ?? false, createTime: date }
 }
 export async function getReportList(params: ReportListParams): Promise<ReportListResponse> {
   const records = [...readMockState().reports.items].sort((left, right) => right.date.localeCompare(left.date)).map(toListItem)
@@ -27,19 +28,27 @@ export async function getReportList(params: ReportListParams): Promise<ReportLis
 }
 export async function getReportQuota(_siteId: string): Promise<ReportQuotaResponse> {
   const state = readMockState()
-  const usedCount = Math.max(0, 2 - state.reports.quota)
-  return { monthlyLimit: 2, usedCount, residueCount: state.reports.quota, exhausted: state.reports.quota <= 0, billingMonth: new Date().toISOString().slice(0, 7) }
+  const plan = await getActivePlan()
+  const monthlyLimit = plan.quota.monthlyReportLimit
+  const residueCount = monthlyLimit === 0 ? null : Math.max(0, Math.min(monthlyLimit, state.reports.quota))
+  const usedCount = monthlyLimit === 0 ? 0 : monthlyLimit - (residueCount ?? 0)
+  return { monthlyLimit, usedCount, residueCount, exhausted: monthlyLimit > 0 && residueCount === 0, billingMonth: new Date().toISOString().slice(0, 7) }
 }
-export async function generateLatestReport(_request: GenerateLatestReportRequest): Promise<GenerateLatestReportResponse> {
+export async function generateLatestReport(request: GenerateLatestReportRequest): Promise<GenerateLatestReportResponse> {
   const state = readMockState()
-  const latestRound = state.monitoring.rounds.find(round => (round.marketId ?? state.config.activeMarketId) === state.config.activeMarketId)
+  const plan = await getActivePlan()
+  const latestRound = state.monitoring.rounds.find(round => (round.marketId ?? state.config.activeMarketId) === request.marketId)
   const snapshotRoundId = latestRound ? latestRound.apiId ?? Number(latestRound.date.replaceAll('-', '')) : undefined
-  const result = createDemoReport(state.reports.items, state.reports.quota, new Date(), snapshotRoundId)
+  const market = state.config.markets.find(item => item.id === request.marketId)
+  const country = state.config.dictionaries.country?.find(item => item.dictValue === market?.marketCountry)?.dictLabel ?? market?.marketCountry ?? '德国'
+  const language = state.config.dictionaries.language?.find(item => item.dictValue === market?.marketLanguage)?.dictLabel ?? market?.marketLanguage ?? '德语'
+  const result = createDemoReport(state.reports.items, plan.quota.monthlyReportLimit === 0 ? 1 : state.reports.quota, new Date(), snapshotRoundId, request.marketId, `${country} · ${language}`)
   if (!result.report)
     throw new Error('本月报告额度已用完')
   updateMockState((draft) => {
     draft.reports.items = result.reports
-    draft.reports.quota = result.quota
+    if (plan.quota.monthlyReportLimit > 0)
+      draft.reports.quota = result.quota
   })
   return { taskNo: `MOCK-${mockReportId(result.report)}`, status: 2 }
 }

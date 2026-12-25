@@ -33,6 +33,10 @@ const scope = computed(() => {
   const market = markets.activeMarket.value
   return market ? `APW Waterjet · ${market.country} / ${market.language}` : 'APW Waterjet · 德国 / 德语'
 })
+const currentMarketScope = computed(() => {
+  const market = markets.activeMarket.value
+  return market ? `${market.country} × ${market.language}` : '德国 × 德语'
+})
 const reports = shallowRef<ReturnType<typeof mapReportListItem>[]>([])
 const remainingQuota = shallowRef<number | null>(null)
 const quotaTotal = shallowRef(0)
@@ -353,6 +357,7 @@ watch([role, marketId], () => {
 
     <LatestReportCard
       :report="latestReport"
+      :scope-label="currentMarketScope"
       :remaining="remainingQuota"
       :quota-total="quotaTotal"
       :quota-ready="quotaLoaded"
@@ -401,6 +406,8 @@ watch([role, marketId], () => {
       :question-count="generationContext.questionCount"
       :platform-count="generationContext.platformCount"
       :remaining="remainingQuota"
+      :quota-total="quotaTotal"
+      :used="remainingQuota === null ? 0 : Math.max(0, quotaTotal - remainingQuota)"
       :unlimited="quotaLoaded && quotaTotal === 0"
       :loading="generationSubmitting"
       :error="generationError"
