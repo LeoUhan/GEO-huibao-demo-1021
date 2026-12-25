@@ -110,6 +110,8 @@ export function createAppRouter() {
     let entryStatus = geoContext.entryStatus?.entryStatus
     if (['overview', 'market-setup'].includes(String(to.name)) && ['starter', 'growth', 'pro'].includes(String(to.query.marketPlanPreview)))
       return true
+    if (to.name === 'market-setup' && typeof to.query.resumeMarketId === 'string')
+      return true
     if (to.name === 'onboarding') {
       if (to.query.preview === '1' || to.query.preflight === 'passed')
         return true

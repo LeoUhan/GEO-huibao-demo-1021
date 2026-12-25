@@ -20,7 +20,7 @@ const router = useRouter()
 const route = useRoute()
 const marketContext = useServerMarkets()
 const activePlan = ref<ActivePlanRecord | null>(null)
-const enabledCount = computed(() => marketContext.items.value.filter(market => market.enabled).length)
+const occupiedCount = computed(() => marketContext.items.value.filter(market => market.enabled || market.configuring).length)
 const marketLimit = computed(() => {
   // Preview links let the prototype show finite tiers without changing its demo account.
   if (route.query.marketPlanPreview === 'starter')
@@ -31,7 +31,7 @@ const marketLimit = computed(() => {
     return null
   return activePlan.value.quota.marketCountLimit
 })
-const quotaReached = computed(() => marketLimit.value !== null && enabledCount.value >= marketLimit.value)
+const quotaReached = computed(() => marketLimit.value !== null && occupiedCount.value >= marketLimit.value)
 const open = ref(props.popoverOnly || !!route.query.marketPlanPreview)
 const root = ref<HTMLElement | null>(null)
 
@@ -57,6 +57,18 @@ function onDocumentKeydown(event: KeyboardEvent) {
 async function selectMarket(id: number) {
   if (marketContext.switching.value)
     return
+  const market = marketContext.items.value.find(item => item.id === id)
+  if (market?.configuring) {
+    try {
+      await marketContext.activate(id)
+      open.value = false
+      void router.push({ name: 'market-setup', query: { ...marketSetupQuery(), resumeMarketId: String(id) } })
+    }
+    catch {
+      // Keep the market list open so the backend error remains visible.
+    }
+    return
+  }
   if (id === marketContext.activeMarketId.value) {
     open.value = false
     return
@@ -77,9 +89,19 @@ function retryLoad() {
   void marketContext.load()
 }
 
+function marketSetupQuery() {
+  const returnMarket = marketContext.items.value.find(market => market.id === marketContext.activeMarketId.value && market.enabled)
+    ?? marketContext.items.value.find(market => market.enabled)
+  return {
+    returnTo: router.currentRoute.value.fullPath,
+    ...(returnMarket ? { returnMarketId: String(returnMarket.id) } : {}),
+    ...(route.query.marketPlanPreview ? { marketPlanPreview: route.query.marketPlanPreview } : {}),
+  }
+}
+
 function addMarket() {
   open.value = false
-  void router.push({ name: 'market-setup', query: { returnTo: router.currentRoute.value.fullPath, ...(route.query.marketPlanPreview ? { marketPlanPreview: route.query.marketPlanPreview } : {}) } })
+  void router.push({ name: 'market-setup', query: marketSetupQuery() })
 }
 
 onMounted(() => {
@@ -115,7 +137,7 @@ onBeforeUnmount(() => {
       <div class="market-switcher__heading">
         <p class="market-switcher__caption">市场列表</p>
         <span v-if="!marketContext.loading.value && !marketContext.error.value && activePlan" class="market-switcher__quota">
-          已启用 {{ enabledCount }}{{ marketLimit === null ? ' 个' : ` / ${marketLimit}` }}
+          {{ marketLimit === null ? `已开启 ${occupiedCount} 个` : `已占用 ${occupiedCount} / ${marketLimit}` }}
         </span>
       </div>
       <div v-if="marketContext.error.value" class="market-switcher__error" role="alert">
@@ -138,13 +160,14 @@ onBeforeUnmount(() => {
         type="button"
         role="menuitemradio"
         :aria-checked="market.id === marketContext.activeMarketId.value"
-        :disabled="marketContext.switching.value || (!market.enabled && market.id !== marketContext.activeMarketId.value)"
+        :disabled="marketContext.switching.value || (!market.enabled && !market.configuring)"
         @click="selectMarket(market.id)"
       >
         <span class="market-switcher__flag" aria-hidden="true">🌐</span>
         <span class="market-switcher__market">{{ market.title }}</span>
-        <span v-if="market.id === marketContext.activeMarketId.value" class="market-switcher__status is-current">当前</span>
-        <span v-else class="market-switcher__status" :class="{ 'is-pending': !market.enabled }">{{ market.enabled ? '已启用' : '待配置' }}</span>
+        <span v-if="market.configuring" class="market-switcher__status is-configuring">配置中</span>
+        <span v-else-if="market.id === marketContext.activeMarketId.value" class="market-switcher__status is-current">当前</span>
+        <span v-else class="market-switcher__status" :class="{ 'is-pending': !market.enabled }">{{ market.enabled ? '已启用' : '未启用' }}</span>
       </button>
       <button class="market-switcher__add" type="button" :disabled="quotaReached" @click="addMarket">{{ quotaReached ? '市场额度已用完' : '＋ 新增子市场' }}</button>
     </div>
@@ -176,6 +199,7 @@ onBeforeUnmount(() => {
 .market-switcher__status { padding: 3px 8px; border-radius: 999px; background: var(--status-success-background); color: var(--status-success-foreground); font-size: 11px; font-weight: 650; white-space: nowrap; }
 .market-switcher__status.is-current { color: var(--action-accent); background: var(--background-primary); }
 .market-switcher__status.is-pending { color: var(--text-muted); background: var(--background-secondary); }
+.market-switcher__status.is-configuring { color: var(--status-warning-foreground); background: var(--status-warning-background); }
 .market-switcher__error { display: grid; gap: 8px; margin: 8px; padding: 10px; border-radius: 8px; background: var(--status-error-background); color: var(--status-error-foreground); font-size: var(--font-size-caption); }
 .market-switcher__error button { justify-self: start; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .market-switcher__empty { margin: 8px; color: var(--text-muted); font-size: var(--font-size-caption); }

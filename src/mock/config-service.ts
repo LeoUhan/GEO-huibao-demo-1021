@@ -75,14 +75,19 @@ export async function createSubMarket(input: SubMarketInput): Promise<MarketSwit
   if (!country || !language)
     throw new Error('请选择市场和语言。')
   const state = readMockState()
-  if (state.config.markets.some(market => market.marketCountry === country && market.marketLanguage === language))
+  const existingMarket = state.config.markets.find(market => market.marketCountry === country && market.marketLanguage === language)
+  if (existingMarket && existingMarket.status !== 0)
     throw new Error('该市场与语言已存在。')
-  if (activePlan.quota.planCode !== 'pro' && state.config.markets.length >= activePlan.quota.marketCountLimit)
+  if (activePlan.quota.planCode !== 'pro' && state.config.markets.filter(market => market.status === 1 || market.status === 2).length >= activePlan.quota.marketCountLimit)
     throw new Error('市场额度已用完。')
-  const marketId = Math.max(0, ...state.config.markets.map(market => market.id)) + 1
+  const marketId = existingMarket?.id ?? Math.max(0, ...state.config.markets.map(market => market.id)) + 1
   const defaults = createSeedState().config
   updateMockState((draft) => {
-    draft.config.markets.push({ id: marketId, marketType: 2, status: 1, marketCountry: country, marketLanguage: language, subSiteName: draft.config.brand.brandName })
+    const market = draft.config.markets.find(item => item.id === marketId)
+    if (market)
+      market.status = 2
+    else
+      draft.config.markets.push({ id: marketId, marketType: 2, status: 2, marketCountry: country, marketLanguage: language, subSiteName: draft.config.brand.brandName })
     draft.config.personasByMarket ??= {}
     draft.config.questionsByMarket ??= {}
     draft.config.personasByMarket[marketId] = structuredClone(defaults.personas)
@@ -113,8 +118,10 @@ export async function switchMarket(marketId: number): Promise<MarketSwitchResult
   return { marketId, siteId: state.identity.siteId }
 }
 export async function getMarketEntryStatus(): Promise<MarketEntryStatus> {
-  const { wizard: value, activeMarketId } = readMockState().config
-  return { entryStatus: value.entryStatus, wizardId: value.id, marketId: activeMarketId, wizardStatus: value.entryStatus === 'CONFIGURED' ? 1 : 0, currentStep: value.currentStep, maxReachedStep: value.maxReachedStep, stepStatus: null }
+  const { wizard: value, activeMarketId, markets } = readMockState().config
+  const activeMarketStatus = markets.find(market => market.id === activeMarketId)?.status
+  const entryStatus = activeMarketStatus === 2 ? 'CONTINUE_WIZARD' : activeMarketStatus === 1 && value.entryStatus === 'CONTINUE_WIZARD' && markets.some(market => market.status === 2) ? 'CONFIGURED' : value.entryStatus
+  return { entryStatus, wizardId: value.id, marketId: activeMarketId, wizardStatus: entryStatus === 'CONFIGURED' ? 1 : 0, currentStep: value.currentStep, maxReachedStep: value.maxReachedStep, stepStatus: null }
 }
 export async function getDictionary(type: string): Promise<GeoDictionaryItem[]> {
   await delay()
@@ -342,8 +349,12 @@ export async function completeWizardStep(stepNo: number): Promise<WizardSnapshot
   updateMockState((draft) => {
     draft.config.wizard.currentStep = Math.max(1, Math.min(4, stepNo + 1))
     draft.config.wizard.maxReachedStep = Math.max(draft.config.wizard.maxReachedStep, stepNo)
-    if (stepNo >= 3)
+    if (stepNo >= 4) {
       draft.config.wizard.entryStatus = 'CONFIGURED'
+      const market = draft.config.markets.find(item => item.id === draft.config.activeMarketId)
+      if (market?.status === 2)
+        market.status = 1
+    }
   })
   return wizard()
 }

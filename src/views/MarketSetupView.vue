@@ -46,12 +46,17 @@ const questionLimit = ref<number | undefined>()
 const draft = computed(() => marketContext.setupDraft)
 const currentMarket = computed(() => draft.value?.market ?? '')
 const currentLanguage = computed(() => draft.value?.language ?? '')
-const countryOptions = computed<DropdownSelectOption[]>(() => marketChoices
-  .filter(choice => choice.languages.some(language => !serverMarkets.items.value.some(market => market.country === choice.country && market.language === language)))
-  .map(choice => ({ value: choice.country, label: choice.country })))
+const existingMarket = (country: string, language: string) => serverMarkets.items.value.find(market => market.country === country && market.language === language && (market.enabled || market.configuring))
+const countryOptions = computed<DropdownSelectOption[]>(() => marketChoices.map((choice) => {
+  const available = choice.languages.some(language => !existingMarket(choice.country, language))
+  const configuring = choice.languages.some(language => existingMarket(choice.country, language)?.configuring)
+  return { value: choice.country, label: available ? choice.country : `${choice.country}（${configuring ? '配置中' : '已开启'}）`, disabled: !available }
+}))
 const languageOptions = computed<DropdownSelectOption[]>(() => (marketChoices.find(choice => choice.country === draft.value?.market)?.languages ?? [])
-  .filter(language => !serverMarkets.items.value.some(market => market.country === draft.value?.market && market.language === language))
-  .map(language => ({ value: language, label: language })))
+  .map((language) => {
+    const market = existingMarket(draft.value?.market ?? '', language)
+    return { value: language, label: market ? `${language}（${market.configuring ? '配置中' : '已开启'}）` : language, disabled: !!market }
+  }))
 const dictionaryOptions = (name: string) => (dictionaries.value[name] ?? []).map(item => ({ value: item.dictValue, label: item.dictLabel }))
 const personaTypeOptions = computed(() => dictionaryOptions('persona_type'))
 const purchaseStageOptions = computed(() => dictionaryOptions('purchase_stage'))
@@ -87,7 +92,28 @@ const safeReturnTo = computed(() => {
 if (!marketContext.setupDraft)
   marketContext.beginMarketSetup()
 
-onMounted(() => void serverMarkets.load())
+onMounted(async () => {
+  await serverMarkets.load()
+  const resumeMarketId = Number(route.query.resumeMarketId)
+  if (!Number.isSafeInteger(resumeMarketId) || resumeMarketId <= 0)
+    return
+  const market = serverMarkets.items.value.find(item => item.id === resumeMarketId && item.configuring)
+  if (!market) {
+    workflowError.value = '该市场已完成配置或不存在。'
+    return
+  }
+  try {
+    if (serverMarkets.activeMarketId.value !== resumeMarketId)
+      await serverMarkets.activate(resumeMarketId)
+    marketContext.beginMarketSetup()
+    marketContext.updateSetupMarket(market.country, market.language)
+    marketContext.stepSetup(1)
+    await loadBoundMarketConfiguration()
+  }
+  catch (cause) {
+    workflowError.value = cause instanceof Error ? cause.message : '恢复市场配置失败'
+  }
+})
 
 function updateCountry(value: string) {
   marketContext.updateSetupMarket(value, '')
@@ -452,9 +478,21 @@ async function goNext() {
   marketContext.stepSetup(1)
 }
 
-function cancel() {
-  marketContext.cancelMarketSetup()
-  void router.push(safeReturnTo.value)
+async function cancel() {
+  try {
+    if (marketContext.setupStep > 0) {
+      const returnMarketId = Number(route.query.returnMarketId)
+      const fallback = serverMarkets.items.value.find(market => market.enabled)?.id
+      const targetMarketId = Number.isSafeInteger(returnMarketId) && returnMarketId > 0 ? returnMarketId : fallback
+      if (targetMarketId && targetMarketId !== serverMarkets.activeMarketId.value)
+        await serverMarkets.activate(targetMarketId)
+    }
+    marketContext.cancelMarketSetup()
+    await router.push(safeReturnTo.value)
+  }
+  catch (cause) {
+    workflowError.value = cause instanceof Error ? cause.message : '返回工作台失败'
+  }
 }
 </script>
 
@@ -494,7 +532,7 @@ function cancel() {
             <div v-if="serverMarkets.loading.value && !serverMarkets.items.value.length" class="market-setup-page__loading" role="status" aria-label="加载市场">
               <Spinner variant="ring" aria-hidden="true" />
             </div>
-            <p v-else-if="!countryOptions.length && !serverMarkets.error.value" class="market-setup-page__description">
+            <p v-else-if="!countryOptions.some(option => !option.disabled) && !serverMarkets.error.value" class="market-setup-page__description">
               当前没有可新增的市场。
             </p>
             <p v-if="serverMarkets.error.value" class="market-setup-page__error" role="alert">
@@ -560,6 +598,9 @@ function cancel() {
       <div>
         <button v-if="marketContext.setupStep === 0" class="market-setup-page__cancel" type="button" @click="cancel">
           取消新增
+        </button>
+        <button v-else-if="marketContext.setupStep === 1" class="market-setup-page__cancel" type="button" @click="cancel">
+          返回工作台
         </button>
         <button v-else-if="marketContext.setupStep > 1" class="market-setup-page__cancel" type="button" @click="goPrevious">
           上一步

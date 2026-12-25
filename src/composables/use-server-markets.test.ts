@@ -30,8 +30,8 @@ describe('useServerMarkets', () => {
     await markets.load()
 
     expect(markets.items.value).toEqual([
-      { id: 2, title: '主站 · 德语', country: '主站', language: '德语', enabled: true },
-      { id: 9, title: 'APW English · 英语', country: '美国', language: '英语', enabled: false },
+      { id: 2, title: '主站 · 德语', country: '主站', language: '德语', enabled: true, configuring: false },
+      { id: 9, title: 'APW English · 英语', country: '美国', language: '英语', enabled: false, configuring: false },
     ])
     expect(markets.activeMarketId.value).toBe(2)
     expect(api.getMarkets).toHaveBeenCalledOnce()
