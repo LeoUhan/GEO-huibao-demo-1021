@@ -45,22 +45,33 @@ export async function generateLatestReport(request: GenerateLatestReportRequest)
   await getReportQuota(request.siteId)
   const state = readMockState()
   const plan = await getActivePlan()
-  const latestRound = state.monitoring.rounds.find(round => (round.marketId ?? state.config.activeMarketId) === request.marketId)
-  const snapshotRoundId = latestRound ? latestRound.apiId ?? Number(latestRound.date.replaceAll('-', '')) : undefined
-  const market = state.config.markets.find(item => item.id === request.marketId)
-  const country = state.config.dictionaries.country?.find(item => item.dictValue === market?.marketCountry)?.dictLabel ?? market?.marketCountry ?? '德国'
-  const language = state.config.dictionaries.language?.find(item => item.dictValue === market?.marketLanguage)?.dictLabel ?? market?.marketLanguage ?? '德语'
-  const result = createDemoReport(state.reports.items, plan.quota.monthlyReportLimit === 0 ? 1 : state.reports.quota, new Date(), snapshotRoundId, request.marketId, `${country} · ${language}`)
-  if (!result.report)
-    throw new Error('本月报告额度已用完')
+  const enabledMarkets = state.config.markets.filter(market => market.status === 1)
+  if (!enabledMarkets.length)
+    throw new Error('当前没有已启用市场，无法生成报告')
+  if (plan.quota.monthlyReportLimit > 0 && state.reports.quota <= 0)
+    throw new Error('本月全市场共享报告额度已用完')
+
+  let reports = [...state.reports.items]
+  for (const market of enabledMarkets) {
+    const latestRound = state.monitoring.rounds.find(round => (round.marketId ?? state.config.activeMarketId) === market.id)
+    const snapshotRoundId = latestRound ? latestRound.apiId ?? Number(latestRound.date.replaceAll('-', '')) : undefined
+    const country = state.config.dictionaries.country?.find(item => item.dictValue === market.marketCountry)?.dictLabel ?? market.marketCountry ?? '德国'
+    const language = state.config.dictionaries.language?.find(item => item.dictValue === market.marketLanguage)?.dictLabel ?? market.marketLanguage ?? '德语'
+    const result = createDemoReport(reports, 1, new Date(), snapshotRoundId, market.id, `${country} · ${language}`)
+    if (!result.report)
+      throw new Error('报告生成失败')
+    reports = result.reports
+  }
+
   updateMockState((draft) => {
-    draft.reports.items = result.reports
+    draft.reports.items = reports
     if (plan.quota.monthlyReportLimit > 0)
-      draft.reports.quota = result.quota
+      draft.reports.quota = Math.max(0, state.reports.quota - 1)
     draft.reports.quotaPlanLimit = plan.quota.monthlyReportLimit
   })
-  return { taskNo: `MOCK-${mockReportId(result.report)}`, status: 2 }
+  return { taskNo: `MOCK-${mockReportId(reports[0])}`, status: 2 }
 }
+
 export async function getReportDetailBundle(reportId: number): Promise<ReportDetailBundle> {
   const report = findMockReportById(reportId)
   if (!report)
