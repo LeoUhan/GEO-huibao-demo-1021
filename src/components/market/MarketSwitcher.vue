@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getActivePlan } from '../../api/geo-config'
 import { useServerMarkets } from '../../composables/use-server-markets'
+import { resetMockState, updateMockState } from '../../mock/repository'
 import AppIcon from '../ui/icons/AppIcon.vue'
 
 const props = withDefaults(defineProps<{
@@ -33,6 +34,7 @@ const marketLimit = computed(() => {
 })
 const quotaReached = computed(() => marketLimit.value !== null && occupiedCount.value >= marketLimit.value)
 const open = ref(props.popoverOnly || !!route.query.marketPlanPreview)
+const resetConfirmOpen = ref(false)
 const root = ref<HTMLElement | null>(null)
 
 function onDocumentPointerDown(event: PointerEvent) {
@@ -104,6 +106,22 @@ function addMarket() {
   void router.push({ name: 'market-setup', query: marketSetupQuery() })
 }
 
+function restoreDefaultConfiguration() {
+  resetMockState()
+  updateMockState((draft) => {
+    draft.config.wizard.entryStatus = 'CONFIGURED'
+    draft.config.wizard.currentStep = 4
+    draft.config.wizard.maxReachedStep = 4
+  })
+  try {
+    window.localStorage.removeItem('geo-market-context:v1')
+  }
+  catch {
+    // The mock repository has already been reset.
+  }
+  void router.replace({ name: 'overview', query: route.query.marketPlanPreview ? { marketPlanPreview: route.query.marketPlanPreview } : {} }).then(() => router.go(0))
+}
+
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeydown)
@@ -170,11 +188,28 @@ onBeforeUnmount(() => {
         <span v-else class="market-switcher__status" :class="{ 'is-pending': !market.enabled }">{{ market.enabled ? '已启用' : '未启用' }}</span>
       </button>
       <button class="market-switcher__add" type="button" :disabled="quotaReached" @click="addMarket">{{ quotaReached ? '市场额度已用完' : '＋ 新增子市场' }}</button>
+      <div class="market-switcher__reset">
+        <template v-if="resetConfirmOpen">
+          <p>清除本地演示数据，恢复默认市场和配置？</p>
+          <div class="market-switcher__reset-actions">
+            <button type="button" @click="resetConfirmOpen = false">取消</button>
+            <button type="button" class="is-confirm" @click="restoreDefaultConfiguration">确认恢复</button>
+          </div>
+        </template>
+        <button v-else type="button" class="market-switcher__reset-trigger" @click="resetConfirmOpen = true">恢复默认配置</button>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
+.market-switcher__reset { margin-top: 10px; padding: 10px 4px 0; border-top: 1px solid var(--border-default); }
+.market-switcher__reset p { margin: 0 0 10px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.market-switcher__reset button { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.market-switcher__reset-trigger { padding: 5px 8px; }
+.market-switcher__reset-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.market-switcher__reset-actions button { padding: 6px 10px; border-radius: 7px; }
+.market-switcher__reset-actions .is-confirm { background: var(--action-accent); color: white; }
 .market-switcher { position: relative; z-index: 30; width: min(320px, 100%); }
 .market-switcher--popover-only { width: 100%; }
 .market-switcher__trigger { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--border-default); border-radius: 11px; background: var(--background-primary); color: var(--text-primary); text-align: left; cursor: pointer; }
