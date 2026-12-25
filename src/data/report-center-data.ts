@@ -8,6 +8,7 @@ export interface ReportSection {
 
 export interface ReportRecord {
   id: string
+  marketId?: number
   monitoringRoundId?: number
   type: ReportType
   title: string
@@ -31,7 +32,7 @@ export interface ReportRecord {
   }
 }
 
-export const initialMonthlyQuota = 2
+export const initialMonthlyQuota = 5
 
 export const initialReports: ReportRecord[] = [
   {
@@ -125,13 +126,14 @@ export function filterReports(reports: readonly ReportRecord[], type: ReportFilt
     .sort((left, right) => right.date.localeCompare(left.date))
 }
 
-export function createDemoReport(reports: readonly ReportRecord[], quota: number, now = new Date(), monitoringRoundId?: number) {
+export function createDemoReport(reports: readonly ReportRecord[], quota: number, now = new Date(), monitoringRoundId?: number, marketId?: number, scopeSummary?: string) {
   if (quota <= 0)
     return { reports: [...reports], quota: 0, report: null }
 
   const date = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
   const report: ReportRecord = {
-    id: `adhoc-${date}-demo`,
+    id: `adhoc-${date}-market-${marketId ?? 'current'}-demo`,
+    marketId,
     monitoringRoundId,
     type: 'adhoc',
     title: '最新监测次报',
@@ -147,6 +149,7 @@ export function createDemoReport(reports: readonly ReportRecord[], quota: number
     ],
     questionIds: ['Q01'],
     status: 'generated',
+    scopeSummary,
   }
 
   return {

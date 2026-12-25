@@ -38,6 +38,7 @@ export function mapReportListItem(item: ReportListItem): ReportRecord {
   const status = ({ 0: 'generating', 1: 'generated', 2: 'failed', 3: 'archived' } as const)[item.status] ?? 'outline'
   return {
     id: String(item.reportId),
+    marketId: item.marketId,
     type: reportTypeMap[item.reportType],
     title: item.reportName || '监测报告',
     period: formatPeriod(item.periodStart, item.periodEnd),

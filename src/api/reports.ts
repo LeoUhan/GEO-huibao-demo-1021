@@ -8,6 +8,7 @@ export interface ReportListParams {
 
 export interface ReportListItem {
   reportId: number
+  marketId?: number
   reportNo: string
   reportType: ApiReportType
   reportName: string
