@@ -54,11 +54,11 @@ const editingQuestion = shallowRef<MonitoringQuestion | null>(null)
 
 const baseColumns: DataListColumn<unknown>[] = [
   { key: 'select', title: '选择', width: 64, minWidth: 64, className: 'monitoring-question-table__nowrap' },
-  { key: 'question', title: '问题', width: 'auto', minWidth: 480 },
-  { key: 'keyword', title: '关键词', width: 230, minWidth: 230, className: 'monitoring-question-table__wrap' },
+  { key: 'question', title: '问题', width: 'auto', minWidth: 440 },
+  { key: 'keyword', title: '关键词', width: 220, minWidth: 220, className: 'monitoring-question-table__wrap' },
   { key: 'type', title: '类型', width: 96, minWidth: 96, className: 'monitoring-question-table__nowrap' },
   { key: 'persona', title: '买家人设', width: 120, minWidth: 120, className: 'monitoring-question-table__nowrap' },
-  { key: 'purchaseStage', title: '采购阶段', width: 110, minWidth: 110, className: 'monitoring-question-table__nowrap' },
+  { key: 'purchaseStage', title: '采购阶段', width: 100, minWidth: 100, className: 'monitoring-question-table__nowrap' },
   { key: 'intent', title: '意图', width: 160, minWidth: 160, className: 'monitoring-question-table__nowrap' },
   { key: 'mainConcern', title: '主要关注问题', width: 130, minWidth: 130, className: 'monitoring-question-table__nowrap' },
 ]
@@ -133,13 +133,17 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
     <header class="page-header">
       <div class="page-header__title-row">
         <h1 class="page-header__title">
-          {{ marketSetup ? '配置该市场监测问题' : '确认首次监测问题' }}
+          确认监测问题
         </h1>
         <OnboardingHelp label="监测问题说明" message="候选问题按当前市场语言生成；已选问题占用所有市场共享的监测问题额度。" />
       </div>
     </header>
 
-    <OnboardingSteps :current-step="currentStep" :steps="steps" />
+    <OnboardingSteps :current-step="currentStep" :steps="marketSetup ? steps.map((step, index) => index === 0 ? '品牌知识（已继承）' : step) : steps" />
+
+    <p class="monitoring-question-panel__description">
+      当前市场：{{ market || '尚未设置' }} · {{ language || '尚未设置' }}。候选问题按当前市场语言生成，与其他市场共享额度。
+    </p>
 
     <section class="knowledge-panel monitoring-question-panel" aria-labelledby="monitoring-question-title">
       <div class="knowledge-panel__header monitoring-question-panel__header">
@@ -150,9 +154,6 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
             </h2>
             <OnboardingHelp label="监测问题列表说明" message="问题 · 关键词 · 类型 · 买家人设 · 采购阶段 · 意图 · 主要关注问题" />
           </div>
-          <p class="monitoring-question-panel__description">
-            当前市场：{{ market || '尚未设置' }} · {{ language || '尚未设置' }}。候选问题按当前市场语言生成，与其他市场共享额度。
-          </p>
         </div>
         <div class="monitoring-question-panel__header-actions">
           <div class="monitoring-question-panel__counts" aria-live="polite">
@@ -160,7 +161,10 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
               本市场已选 {{ selectedCount }}
             </Tag>
             <Tag tone="neutral" variant="soft" size="sm">
-              剩余可选 {{ quota.remaining }} · {{ candidates.length }} 条候选
+              剩余可选 {{ quota.remaining }}
+            </Tag>
+            <Tag tone="neutral" variant="soft" size="sm">
+              {{ candidates.length }} 条候选
             </Tag>
           </div>
           <Button variant="primary" :disabled="selectionSaving || quota.remaining === 0" @click="addMonitoringQuestion">
@@ -170,8 +174,19 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
         </div>
       </div>
       <div class="monitoring-question-shared-quota" aria-label="全市场共享监测问题额度">
-        <div class="monitoring-question-shared-quota__bar"><span :style="{ width: `${quota.current / quota.limit * 100}%` }" /><span :style="{ width: `${quota.other / quota.limit * 100}%` }" /></div>
-        <p>套餐共 {{ quota.limit }} 条（全市场共享） · 本市场 {{ quota.current }} 条 · 其他市场 {{ quota.other }} 条 · 剩余 {{ quota.remaining }} 条</p>
+        <div class="quota-track" aria-hidden="true">
+          <span class="current" :style="{ flexGrow: quota.current }" />
+          <span class="other" :style="{ flexGrow: quota.other }" />
+          <span class="remaining" :style="{ flexGrow: quota.remaining }" />
+        </div>
+        <div class="quota-details">
+          <span>套餐共 {{ quota.limit }} 条（全市场共享），其他市场已用 {{ quota.other }} 条，本市场最多可选 {{ Math.max(0, quota.limit - quota.other) }} 条</span>
+          <div class="quota-legend">
+            <span><i class="current" />本市场 {{ quota.current }}</span>
+            <span><i class="other" />其他市场 {{ quota.other }}</span>
+            <span><i class="remaining" />剩余 {{ quota.remaining }}</span>
+          </div>
+        </div>
       </div>
 
       <div class="monitoring-question-panel__table">
@@ -251,25 +266,44 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
 </template>
 
 <style scoped>
-.monitoring-question-shared-quota { padding: 14px 20px; border-bottom: 1px solid var(--border-default); }
-.monitoring-question-shared-quota__bar { display: flex; height: 10px; overflow: hidden; border-radius: 8px; background: #e5e7eb; }
-.monitoring-question-shared-quota__bar span:first-child { background: #2849b8; }
-.monitoring-question-shared-quota__bar span:nth-child(2) { background: #7589ae; }
-.monitoring-question-shared-quota p { margin: 8px 0 0; color: var(--text-secondary); font-size: 13px; }
+.monitoring-question-shared-quota { padding: 0 20px 18px; border-bottom: 1px solid var(--border-default); }
+.quota-track { display: flex; height: 25px; overflow: hidden; border-radius: 6px; background: var(--background-control-subtle); }
+.quota-track span { flex-basis: 0; transition: flex-grow .18s ease; }
+.current { background: #173694; }
+.other { background: #697eab; }
+.remaining { background: #e4e6ea; }
+.quota-details, .quota-legend, .quota-legend span { display: flex; align-items: center; }
+.quota-details { justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 16px; color: var(--text-secondary); font-size: 14px; }
+.quota-legend { flex-wrap: wrap; gap: 20px; color: var(--text-primary); }
+.quota-legend span { gap: 7px; }
+.quota-legend i { width: 10px; height: 10px; border-radius: 50%; }
 .monitoring-question-step { display: grid; gap: var(--space-5); min-width: 0; }
 .monitoring-question-step .page-header { margin-bottom: 0; }
 .monitoring-question-step :deep(.onboarding-steps) { margin-bottom: 0; }
 .monitoring-question-panel { min-width: 0; }
-.monitoring-question-panel__header { align-items: flex-start; }
+.monitoring-question-panel__table input[type="checkbox"] { width: 16px; height: 16px; accent-color: #3451c7; }
+.monitoring-question-panel__table :deep(.data-list td), .monitoring-question-panel__table :deep(.data-list th) { padding-inline: 14px; }
+.monitoring-question-panel__table :deep(.data-list td:nth-child(5)) { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+@media (min-width: 1120px) {
+  .monitoring-question-step { width: min(100%, 1080px); margin-inline: auto; }
+}
+
+.monitoring-question-panel__header { align-items: center; padding: 20px; border-bottom: 0; }
 .monitoring-question-panel__title-row { display: flex; align-items: center; gap: var(--space-2); }
-.monitoring-question-panel__description { margin: var(--space-2) 0 0; color: var(--text-muted); font-size: var(--font-size-caption); line-height: var(--line-height-caption); }
-.monitoring-question-panel__header-actions, .monitoring-question-panel__counts { display: flex; flex: 0 0 auto; align-items: center; gap: var(--space-2); }
+.monitoring-question-panel__description { margin: 0; color: var(--text-primary); font-size: 15px; line-height: 22px; }
+.monitoring-question-panel__header-actions, .monitoring-question-panel__counts { display: flex; flex: 0 0 auto; align-items: center; gap: 7px; }
 .monitoring-question-panel__header-actions { flex-wrap: wrap; justify-content: flex-end; }
 .monitoring-question-panel__table { padding: var(--space-4) var(--space-surface-content) 0; }
 .monitoring-question-panel__table :deep(.data-list__scroll) { border: 0; }
+.monitoring-question-panel__table :deep(.data-list td:nth-child(2)) { white-space: normal; }
+
+
+.monitoring-question-panel__table :deep(.data-list th) { font-size: 13px; }
+
+
 .monitoring-question-panel__table :deep(.data-list__panel) { border: 0; border-radius: 0; box-shadow: none; }
 .monitoring-question-panel__table :deep(.data-list th) { background: var(--background-control-subtle); }
-.monitoring-question-panel__table :deep(.data-list td) { vertical-align: middle; }
+.monitoring-question-panel__table :deep(.data-list td) { vertical-align: middle; padding-block: 9px; font-size: 14px; line-height: 21px; }
 .monitoring-question-panel__table :deep(.data-list .monitoring-question-table__nowrap) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
 .monitoring-question-panel__table :deep(.data-list .monitoring-question-table__wrap) { white-space: normal; overflow-wrap: anywhere; }
 .monitoring-question-panel__question { display: block; font-weight: var(--weight-medium); line-height: var(--line-height-body); }
@@ -278,9 +312,10 @@ function typeTone(type: MonitoringQuestion['type']): TagTone {
 .monitoring-question-panel__row-actions :deep(.is-remove) { color: var(--status-error-foreground); }
 .monitoring-question-panel__header-actions svg { display: block; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 1.8; }
 @media (max-width: 760px) {
-  .monitoring-question-panel__header { flex-direction: column; }
+  .monitoring-question-panel__header { align-items: flex-start; flex-direction: column; }
   .monitoring-question-panel__header-actions, .monitoring-question-panel__counts { flex-wrap: wrap; }
   .monitoring-question-panel__header-actions { justify-content: flex-start; }
   .monitoring-question-panel__table { padding-inline: var(--space-3); }
+  .monitoring-question-shared-quota { padding-inline: var(--space-3); }
 }
 </style>
